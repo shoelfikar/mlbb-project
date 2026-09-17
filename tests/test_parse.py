@@ -1,7 +1,7 @@
 import pytest
 
 from mlbb.heroes import HeroNames, parse_aliases
-from mlbb.parse import LANES, parse_date, parse_matches, parse_rosters, parse_wiki, problems
+from mlbb.parse import LANES, parse_date, parse_matches, parse_rosters, parse_wiki, problems, separate_women
 
 LUA = """return {
 	['phoveus'] = 'Phoveus', ['phove'] = 'Phoveus', ['suyou'] = 'Suyou', ['yve'] = 'Yve',
@@ -88,6 +88,14 @@ def test_sub_and_staff_are_not_starters():
     roster = parse_rosters(parse_wiki(ROSTER))
     assert sum(r["starter"] for r in roster) == 10
     assert {r["role"] for r in roster if r["player"] in ("subjgl", "b6")} == {"jungle"}
+
+
+def test_womens_teams_get_their_own_name():
+    rows = [{"team": "indonesia"}]
+    separate_women("Southeast Asian Games/2025/Men", rows, ["team"])
+    assert rows == [{"team": "indonesia"}]
+    separate_women("Southeast Asian Games/2025/Women", rows, ["team"])
+    assert rows == [{"team": "indonesia (putri)"}]
 
 
 @pytest.mark.parametrize("raw, expected", [

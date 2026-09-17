@@ -12,9 +12,8 @@ import mwparserfromhell
 import pandas as pd
 
 from mlbb.fetch import HEROES, INDEX, read_page
-from mlbb.heroes import HeroNames
+from mlbb.heroes import LANES, HeroNames
 
-LANES = ["exp", "jungle", "mid", "gold", "roam"]
 LANE_NAMES = {"exp": "exp", "jgl": "jungle", "jg": "jungle", "jungle": "jungle", "jungler": "jungle",
               "mid": "mid", "gold": "gold", "roam": "roam", "roamer": "roam"}
 GAMES = Path("data/games.csv")
@@ -56,6 +55,7 @@ TEAM_ALIASES = {
     "rsg sg": "rsg singapore",
     "srg.og": "selangor red giants",
     "team ego (american team)": "team ego",
+    "team liquid": "team liquid aqua",
     "team liquid (female team)": "team liquid aqua",
     "terror queens": "terror esports",
     "timor leste": "timor-leste",
@@ -253,6 +253,14 @@ def problems(row):
     return ""
 
 
+def separate_women(root, rows, columns):
+    """Tim nasional dan beberapa organisasi memakai nama yang sama untuk tim putra dan putri."""
+    if "women" in root.lower():
+        for row in rows:
+            for column in columns:
+                row[column] += " (putri)"
+
+
 def main():
     if not INDEX.exists():
         sys.exit("Jalankan dulu: uv run python -m mlbb.fetch")
@@ -269,6 +277,7 @@ def main():
             rows = parse_matches(parse_wiki(read_page(entry["page"])), heroes, rosters[root], entry["page"], stats)
         except ValueError as error:
             sys.exit(f"{entry['page']}: {error}")
+        separate_women(root, rows, ["team1", "team2"])
         for row in rows:
             reason = problems(row)
             if reason:
@@ -282,10 +291,19 @@ def main():
     dropped["draft tersalin"] = int(copied.sum())
     games = games[~copied]
     games.to_csv(GAMES, index=False)
+    for root, rows in rosters.items():
+        separate_women(root, rows, ["team"])
     pd.DataFrame([{"root": root, **r} for root, rows in rosters.items() for r in rows]).to_csv(ROSTERS, index=False)
     print(f"{len(games)} game dari {games.root.nunique()} turnamen -> {GAMES}")
     print("Tidak dipakai:", dict(dropped) or "tidak ada")
     print("Catatan:", dict(stats))
+    known = {(root, r["team"]) for root, rows in rosters.items() for r in rows}
+    unknown = Counter((root, team) for t in "12" for root, team in zip(games.root, games[f"team{t}"])
+                      if (root, team) not in known)
+    if unknown:
+        print("Tim tanpa roster, mungkin ejaan baru untuk TEAM_ALIASES:")
+        for (root, team), count in unknown.most_common():
+            print(f"  {team} ({count} game) di {root}")
 
 
 if __name__ == "__main__":
