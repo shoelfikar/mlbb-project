@@ -2,6 +2,9 @@
 
 import re
 
+# Urutan pick di wikitext: t1h1 = EXP ... t1h5 = Roam.
+LANES = ["exp", "jungle", "mid", "gold", "roam"]
+
 # Penanda "tidak ada / tidak diketahui" di wiki; "1" salah ketik di satu halaman.
 EMPTY = {"", "none", "default", "unknown", "1"}
 
