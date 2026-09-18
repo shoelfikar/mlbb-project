@@ -5,7 +5,10 @@ requires-python = ">=3.12"
 dependencies = ["mwparserfromhell", "pandas", "requests"]
 
 [dependency-groups]
-dev = ["pytest"]
+dev = [
+    "ipykernel>=7.4.0",
+    "pytest",
+]
 
 [tool.pytest.ini_options]
 pythonpath = ["."]
