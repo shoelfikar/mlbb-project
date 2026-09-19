@@ -1,6 +1,7 @@
 import numpy as np
 
-from mlbb.train import ban_probs, hits, pick_probs, without
+from mlbb.features import ban_probs, pick_probs, without
+from mlbb.train import hits
 
 
 def test_pick_probs_back_off_and_sum_to_one():
