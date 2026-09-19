@@ -1,18 +1,26 @@
-"""Baseline prediksi pick/ban dan evaluasinya menurut waktu."""
+"""Latih baseline dan model pick/ban, evaluasi menurut waktu, lalu simpan model akhir."""
 
 import json
+from concurrent.futures import ProcessPoolExecutor
 
+import joblib
 import numpy as np
 import pandas as pd
 
-from mlbb.features import History, walk
+from mlbb import model
+from mlbb.features import PICK_FEATURES, History, ban_probs, pick_probs, walk, without
 from mlbb.fetch import HEROES
 from mlbb.heroes import LANES
+from mlbb.model import MODEL
 from mlbb.parse import GAMES
 
 # Validasi memilih parameter; data uji (musim terbaru) hanya untuk angka akhir.
+# Game sebelum TRAIN_FROM hanya mengisi history, karena saat itu history masih terlalu tipis.
+TRAIN_FROM = "2025-05-01"
 VALID_FROM = "2026-03-01"
 TEST_FROM = "2026-08-01"
+END = "9999"
+BASELINE_HALF_LIVES = (10, 60)  # half-life baseline terbaik; angka kedua tidak dipakai baseline
 
 HALF_LIVES = [5, 10, 15, 30, 60]
 STRENGTHS = [1, 3, 10, 30, 100, 300]
@@ -60,40 +68,6 @@ def collect(games, heroes, half_life):
 
 def subset(data, mask):
     return {k: v[mask] for k, v in data.items()}
-
-
-def pick_probs(counts, levels, strengths):
-    """Mulai dari meta, lalu tiap level yang lebih khusus menggeser sesuai banyaknya data."""
-    size = counts.shape[-1]
-    meta = counts[..., 0, :, :]
-    p = (meta + 1 / size) / (meta.sum(-1, keepdims=True) + 1)
-    for level in levels[1:]:
-        c, k = counts[..., level, :, :], strengths[level]
-        p = (c + k * p) / (c.sum(-1, keepdims=True) + k)
-    return p
-
-
-def without(p, unavailable):
-    """Buang hero yang sudah tidak tersedia, lalu normalkan lagi per lane."""
-    p = np.where(unavailable[..., None, :], 0, p)
-    return p / p.sum(-1, keepdims=True)
-
-
-def ban_probs(counts, games, levels, strengths):
-    """Peluang tiap hero di-ban oleh satu tim; jumlahnya 5."""
-    size = counts.shape[-1]
-    meta = (counts[..., 0, :] + 5 / size) / (games[..., 0, None] + 1)
-    p = meta
-    for level in levels:
-        k = strengths[level]
-        p = p * (counts[..., level, :] + k * meta) / (games[..., level, None] + k) / meta
-    full = np.zeros(p.shape, bool)
-    for _ in range(5):  # hero yang mencapai peluang 1 ditahan, sisa jatah dibagi ke yang lain
-        rest = np.where(full, 0, p)
-        scale = (5 - full.sum(-1, keepdims=True)) / rest.sum(-1, keepdims=True)
-        p = np.where(full, 1, np.minimum(rest * scale, 1))
-        full = p >= 1
-    return p
 
 
 def pick_loss(p, y):
@@ -182,15 +156,93 @@ def calibration(p, y, edges=(0, 0.02, 0.05, 0.1, 0.2, 0.3, 0.5, 1)):
     return groups.agg(jumlah=("terjadi", "size"), prediksi=("prediksi", "mean"), terjadi=("terjadi", "mean")).round(3)
 
 
+# ---------- model ----------
+
+SIGNALS = {
+    "player": ["p_player", "p_player_lama", "winrate_player", "game_player"],
+    "tim": ["p_tim", "p_tim_lama", "winrate_tim"],
+    "coach": ["p_coach"],
+    "game sebelumnya di seri": [f for f in PICK_FEATURES if f.startswith("seri_")],
+    "sinergi dan counter": ["sinergi", "counter"],
+    "side": ["blue"],
+}
+
+
+def _build(job):
+    games, heroes, args = job
+    return model.build(model.draft_states(games, heroes, **args))
+
+
+def build_all(games, heroes, jobs):
+    """Bangun beberapa tabel sekaligus, satu proses per tabel."""
+    with ProcessPoolExecutor(min(len(jobs), 4)) as pool:
+        return list(pool.map(_build, [(games, heroes, job) for job in jobs]))
+
+
+def evaluation_tables(games, heroes):
+    test = {"since": TEST_FROM, "until": END, "stages": model.STAGES, "seed": 3}
+    return build_all(games, heroes, [
+        {"since": TRAIN_FROM, "until": TEST_FROM, "stages": 2, "seed": 1}, test,
+        {**test, "half_lives": BASELINE_HALF_LIVES}])
+
+
+def model_results(tables):
+    """Skor baseline terbaik Fase 2 dan model pada kondisi draft yang sama persis, plus peluang dari model."""
+    (train_pick, train_ban), (pick, ban), (base_pick, base_ban) = tables
+    pick_p = model.pick_shares(model.score(model.fit_pick(train_pick), pick["x"]), pick["base"])
+    ban_p = model.ban_shares(model.score(model.fit_ban(train_ban), ban["x"]), ban["base"], ban["left"])
+    scores = {
+        "baseline": (model.pick_scores(base_pick["base"], base_pick), model.ban_scores(base_ban["base"], base_ban)),
+        "model": (model.pick_scores(pick_p, pick), model.ban_scores(ban_p, ban)),
+    }
+    return pick, ban, scores, (pick_p, ban_p)
+
+
+def model_table(pick, ban, scores, by="stage"):
+    out = []
+    for name, ((top, loss), (caught, ban_loss_)) in scores.items():
+        for group in pd.unique(pick[by]):
+            rows, ban_rows = pick[by] == group, (ban[by] == group) & ban["full"]
+            row = {by: group, "": name, "top-5": top[rows].mean(), "log loss pick": loss[rows].mean()}
+            if ban_rows.any():
+                row |= {"ban tertangkap (dari 5)": caught[ban_rows].mean(), "log loss ban": ban_loss_[ban_rows].mean()}
+            out.append(row)
+    return pd.DataFrame(out).set_index([by, ""]).sort_index(level=0, sort_remaining=False).round(3)
+
+
+def signal_table(tables):
+    """Seberapa turun hasil pick jika satu sinyal dibuang dan model dilatih ulang."""
+    (train, _), (test, _), _ = tables
+    # Separuh data latih cukup untuk membandingkan antar varian.
+    train = {k: train[k][::2] for k in ("x", "y")}
+    out = []
+    # p_gabungan sudah mencampur player, tim, dan coach, jadi dibuang di semua varian.
+    for name, dropped in {"semua sinyal": [], **SIGNALS}.items():
+        keep = [i for i, f in enumerate(PICK_FEATURES) if f not in ("p_gabungan", *dropped)]
+        fitted = model.fit({"x": train["x"][..., keep], "y": train["y"]}, max_iter=150, max_leaf_nodes=31)
+        top, loss = model.pick_scores(model.pick_shares(model.score(fitted, test["x"][..., keep]), test["base"]), test)
+        out.append({"tanpa": name if dropped else "(tidak ada)", "top-5": top.mean(), "log loss": loss.mean()})
+    frame = pd.DataFrame(out).set_index("tanpa")
+    return frame.assign(**{"turun top-5": frame["top-5"].iloc[0] - frame["top-5"],
+                           "naik log loss": frame["log loss"] - frame["log loss"].iloc[0]}).round(4)
+
+
+def save_final(games, heroes):
+    """Model yang dipakai aplikasi: dilatih ulang dengan semua game, termasuk periode uji."""
+    # Dibagi dua periode agar bisa dibangun paralel; history tetap dihitung dari awal di tiap proses.
+    parts = build_all(games, heroes, [
+        {"since": TRAIN_FROM, "until": VALID_FROM, "stages": 2, "seed": 1},
+        {"since": VALID_FROM, "until": END, "stages": 2, "seed": 2}])
+    pick, ban = ({k: np.concatenate([p[n][k] for p in parts]) for k in ("x", "y")} for n in (0, 1))
+    joblib.dump({"pick": model.fit_pick(pick), "ban": model.fit_ban(ban), "heroes": heroes,
+                 "trained_until": games.date.max()}, MODEL)
+
+
 def main():
     games, heroes = load()
-    collected = {h: collect(games, heroes, h) for h in HALF_LIVES}
-    picks, bans = fit_baselines(collected)
-    pick_out, ban_out = predict_test(collected, picks, bans)
-    print("Parameter pick:", {k: (v[0], v[1]) for k, v in picks.items()})
-    print("Parameter ban:", {k: (v[0], v[1]) for k, v in bans.items()})
-    print(pick_table(pick_out).to_string())
-    print(ban_table(ban_out).to_string())
+    save_final(games, heroes)
+    print(f"Model dilatih dengan {len(games)} game sampai {games.date.max()} -> {MODEL}")
+    print("Evaluasinya ada di notebooks/evaluasi.ipynb")
 
 
 if __name__ == "__main__":
