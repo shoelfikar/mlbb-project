@@ -4,7 +4,7 @@ Memprediksi hero yang akan di-pick dan di-ban di turnamen Mobile Legends: Bang B
 
 Prediksi dipelajari dari history draft turnamen: meta terbaru, kebiasaan player, tim, dan coach, serta hero yang sudah dipakai di seri yang sama.
 
-> Versi `0.1.0` berisi pipeline data, model, dan prediktor Python. Web papan draft dan analisa kekuatan draft sedang dikembangkan.
+> Versi `0.1` berisi pipeline data, model, dan prediktor Python. Web papan draft dan analisa kekuatan draft sedang dikembangkan.
 
 ## Seberapa akurat
 
