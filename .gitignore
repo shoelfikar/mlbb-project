@@ -24,3 +24,15 @@ dist-ssr
 *.sln
 *.sw?
 
+
+# Python
+.venv
+__pycache__
+.pytest_cache
+
+# Data hasil unduhan, dibuat ulang lewat mlbb.fetch
+/data/
+
+# Catatan kerja lokal
+/PLAN.md
+/CLAUDE.md
