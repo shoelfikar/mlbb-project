@@ -113,6 +113,14 @@ Jalankan test dengan `uv run pytest`.
 - **Lineup diturunkan dari roster** dan catatan pergantian pemain, karena player per game tidak dicatat. Sebagian bisa keliru.
 - **Ini prediksi kebiasaan, bukan saran untuk menang.** Persentase menunjukkan seberapa mungkin hero dipilih, bukan seberapa bagus hero itu.
 
+## Lisensi
+
+Copyright (C) 2026 sulfikardi
+
+Kode di repo ini berlisensi [GNU General Public License versi 3](LICENSE). Kamu boleh memakai, mengubah, dan menyebarkannya, tetapi versi yang kamu sebarkan wajib menyertakan kode sumbernya dengan lisensi yang sama. Program ini diberikan tanpa jaminan apa pun.
+
+Lisensi ini tidak mencakup data Liquipedia, yang punya lisensi sendiri.
+
 ## Sumber data
 
 Data turnamen berasal dari [Liquipedia Mobile Legends](https://liquipedia.net/mobilelegends/Main_Page) dengan lisensi [CC-BY-SA 3.0](https://creativecommons.org/licenses/by-sa/3.0/). Patuhi [ketentuan API mereka](https://liquipedia.net/api-terms-of-use) saat menjalankan `fetch`; pemakaian MediaWiki API di luar keperluan editing tidak didukung resmi, dan aksesnya bisa dibatasi.
