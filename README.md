@@ -4,7 +4,9 @@ Memprediksi hero yang akan di-pick dan di-ban di turnamen Mobile Legends: Bang B
 
 Prediksi dipelajari dari history draft turnamen: meta terbaru, kebiasaan player, tim, dan coach, serta hero yang sudah dipakai di seri yang sama.
 
-> Versi `0.1` berisi pipeline data, model, dan prediktor Python. Web papan draft dan analisa kekuatan draft sedang dikembangkan.
+![Papan draft NAVI melawan Bigetron: saran pick per role dan ban untuk kedua tim](docs/papan-draft.jpg)
+
+> Analisa kekuatan draft kedua tim sedang dikembangkan.
 
 ## Seberapa akurat
 
@@ -47,9 +49,23 @@ uv sync
    uv run python -m mlbb.train
    ```
 
-Meta berubah cepat, jadi ulangi ketiga langkah itu sebelum match penting. Turnamen yang sudah selesai tidak diunduh ulang.
+4. **Buka papan draft** di http://127.0.0.1:8000.
 
-## Contoh pemakaian
+   ```bash
+   uv run python -m mlbb.app
+   ```
+
+Meta berubah cepat, jadi ulangi langkah 1 sampai 3, lalu jalankan ulang papan draft, sebelum match penting. Turnamen yang sudah selesai tidak diunduh ulang.
+
+## Papan draft
+
+1. **Pilih dua tim.** Lineup terisi dari game terakhir mereka; ganti player jika cadangan turun.
+2. **Masukkan ban dan pick** dengan mengklik saran, atau ketik nama hero lalu Enter. Urutan giliran hanya petunjuk, slot mana pun boleh diisi kapan saja.
+3. **Setelah draft penuh, pilih pemenangnya** untuk lanjut ke game berikutnya. Hero yang sudah dipakai di seri itu ikut memengaruhi saran.
+
+Role pick ditebak dari kebiasaan hero. Jika salah, klik slotnya lalu pilih "Pindah ke". Ctrl+Z atau Cmd+Z membatalkan langkah terakhir. Draft tersimpan di browser, jadi aman jika halaman dimuat ulang.
+
+## Contoh pemakaian dari Python
 
 ```python
 from mlbb.predict import Predictor
@@ -93,7 +109,7 @@ ban ['Valir 9%', 'Aulus 9%', 'Esmeralda 9%']
 ## Cara kerja
 
 ```
-Liquipedia API -> fetch -> parse -> features -> model -> predict
+Liquipedia API -> fetch -> parse -> features -> model -> predict -> app
 ```
 
 | Modul | Tugas |
@@ -104,6 +120,7 @@ Liquipedia API -> fetch -> parse -> features -> model -> predict
 | [`model.py`](mlbb/model.py) | Menilai ulang kandidat baseline dengan gradient boosting |
 | [`train.py`](mlbb/train.py) | Evaluasi dan pelatihan model akhir |
 | [`predict.py`](mlbb/predict.py) | Mengubah kondisi draft menjadi persentase |
+| [`app.py`](mlbb/app.py) | Papan draft di browser, hanya untuk komputer sendiri |
 
 Jalankan test dengan `uv run pytest`.
 
