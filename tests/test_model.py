@@ -13,7 +13,7 @@ def make_games():
     for n in range(60):
         heroes = rng.permutation(HEROES)
         row = {"date": f"2026-01-{n // 3 + 1:02}", "page": "P", "match": n // 3, "game": n % 3 + 1, "root": "R",
-               "side1": "blue", "winner": n % 2 + 1, "team1": "a", "team2": "b", "coach1": "ca", "coach2": "cb"}
+               "side1": "blue", "winner": n % 2 + 1, "minutes": 10 + n % 12, "team1": "a", "team2": "b", "coach1": "ca", "coach2": "cb"}
         for t in (1, 2):
             for i, lane in enumerate(LANES):
                 row[f"t{t}_{lane}"], row[f"t{t}_{lane}_player"] = heroes[5 * t + i], f"p{t}{i}"
