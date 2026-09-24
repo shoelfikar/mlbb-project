@@ -18,6 +18,7 @@ LANE_NAMES = {"exp": "exp", "jgl": "jungle", "jg": "jungle", "jungle": "jungle",
               "mid": "mid", "gold": "gold", "roam": "roam", "roamer": "roam"}
 GAMES = Path("data/games.csv")
 ROSTERS = Path("data/rosters.csv")
+HERO_INFO = Path("data/heroes.csv")
 
 # Nama lama atau ejaan lain -> nama yang dipakai di seluruh data (dari redirect Liquipedia dan roster turnamen).
 TEAM_ALIASES = {
@@ -222,7 +223,8 @@ def parse_matches(code, heroes, roster, page, stats):
                 continue
             row = {"page": page, "match": index, "game": int(number.group(1)), "date": parse_date(raw_date),
                    "side1": value(game, "team1side").lower(), "winner": value(game, "winner"),
-                   "mvp": value(match, "mvp")}
+                   "mvp": value(match, "mvp"),
+                   "minutes": parse_length(value(game, "length"))}
             for t, (team, players, coach) in enumerate(teams, 1):
                 row[f"team{t}"], row[f"coach{t}"] = team, coach
                 for i, lane in enumerate(LANES, 1):
@@ -232,6 +234,25 @@ def parse_matches(code, heroes, roster, page, stats):
                     row[f"t{t}_ban{i}"] = heroes.resolve(value(game, f"t{t}b{i}"))
             rows.append(row)
     return rows
+
+
+def parse_length(raw):
+    """"13:07" -> menit; "" jika kosong, default, atau salah ketik."""
+    match = re.fullmatch(r"(\d{1,2})[:.;]([0-5]\d)", raw)
+    minutes = int(match[1]) + int(match[2]) / 60 if match else 0
+    return round(minutes, 2) if minutes >= 4 else ""
+
+
+def parse_hero(name, text):
+    """Atribut hero dari infobox, plus jumlah sebutan tiap jenis damage di deskripsi skill."""
+    info = templates(parse_wiki(text), "infobox hero")
+    if not info:
+        return None
+    roles = [r.strip().lower() for key in ("primaryrole", "secondaryrole") for r in [value(info[0], key)] if r]
+    specialties = [s for n in ("", 1, 2, 3) for s in [value(info[0], f"specialty{n}").lower()] if s]
+    return {"hero": name, "roles": "|".join(roles), "specialties": "|".join(specialties),
+            "hp": value(info[0], "hp"), "physical": len(re.findall("physical damage", text, re.I)),
+            "magic": len(re.findall("magic damage", text, re.I))}
 
 
 def problems(row):
@@ -294,6 +315,10 @@ def main():
     for root, rows in rosters.items():
         separate_women(root, rows, ["team"])
     pd.DataFrame([{"root": root, **r} for root, rows in rosters.items() for r in rows]).to_csv(ROSTERS, index=False)
+    info = {name: parse_hero(name, read_page(name) or "") for name in sorted(set(heroes.aliases.values()))}
+    pd.DataFrame([row for row in info.values() if row]).to_csv(HERO_INFO, index=False)
+    if missing := [name for name, row in info.items() if not row]:
+        print("Hero tanpa halaman atribut:", ", ".join(missing))
     print(f"{len(games)} game dari {games.root.nunique()} turnamen -> {GAMES}")
     print("Tidak dipakai:", dict(dropped) or "tidak ada")
     print("Catatan:", dict(stats))
