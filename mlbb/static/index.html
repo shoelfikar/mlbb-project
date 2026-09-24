@@ -46,6 +46,11 @@ h1, h2, p { margin: 0; }
   background: #ffffffb8; font: 600 24px/1.25 var(--condensed); text-transform: uppercase; }
 .head input::placeholder { text-transform: none; color: var(--muted); opacity: 1; }
 .head input::-webkit-calendar-picker-indicator { display: none !important; }
+.head .name { display: flex; gap: 12px; align-items: center; }
+.red .name { flex-direction: row-reverse; }
+.odds { flex: none; min-width: 62px; text-align: center; font: 600 26px/1 var(--condensed); font-variant-numeric: tabular-nums; color: var(--side); }
+.odds small { display: block; font: 13px/1.2 "Avenir Next", "Segoe UI", system-ui, sans-serif; color: var(--muted); }
+.stale .odds { opacity: .45; }
 .head p { margin-top: 6px; min-height: 21px; font-size: 13px; color: var(--muted); }
 .head .few { color: var(--ink); font-weight: 600; }
 .red.head, .red.head input { text-align: right; }
@@ -93,6 +98,24 @@ h1, h2, p { margin: 0; }
 .blue .picked.new { --from: inset(0 0 0 100% round 6px); }
 .red .picked.new { --from: inset(0 100% 0 0 round 6px); }
 @keyframes lock { from { clip-path: var(--from); } to { clip-path: inset(0 round 6px); } }
+/* Setelah 10 pick masuk, baris lane memendek supaya analisa langsung terlihat. */
+.done .picked { min-height: 52px; font-size: 26px; }
+.done .own { grid-template-columns: 1fr; gap: 0; }
+.done .lane .slot { min-height: 26px; padding-block: 0; }
+
+.summary { grid-column: 1 / -1; padding: 16px 24px 14px; background: #fff; text-align: center; }
+.summary h2 { font: 600 26px/1.15 var(--condensed); }
+.summary p { margin-top: 4px; text-wrap: balance; }
+.group { grid-column: 1 / -1; padding: 10px 24px 4px; background: #fff; text-align: center; font-size: 13px; color: var(--muted); }
+.group b { color: var(--ink); }
+.aspect { position: relative; display: flex; align-items: center; min-height: 28px; padding: 0 10px; font: 600 17px/1 var(--condensed); }
+.blue.aspect { justify-content: flex-end; }
+.aspect i { position: absolute; inset: 3px auto 3px 0; background: var(--bar); border-radius: 0 3px 3px 0; }
+.blue.aspect i { inset: 3px 0 3px auto; border-radius: 3px 0 0 3px; }
+.aspect span { position: relative; }
+.spine.small { font-size: 12px; }
+.stale .aspect, .stale .summary { opacity: .45; }
+
 .hint { grid-column: 1 / -1; padding: 28px 24px; background: #fff; text-align: center; }
 
 /* Kolam hero */
@@ -116,7 +139,7 @@ h1, h2, p { margin: 0; }
   background: none; color: #fff; }
 .actions button:hover:enabled { background: #40518a; }
 .actions button:disabled { opacity: .5; }
-.actions .main { border-color: var(--turn); background: var(--turn); color: var(--ink); font-weight: 600; }
+.actions .main { flex-basis: 100%; border-color: var(--turn); background: var(--turn); color: var(--ink); font-weight: 600; }
 .actions .main:hover:enabled { background: #ffcf52; }
 .team-name { text-transform: uppercase; }
 .left { display: flex; flex-direction: column; min-width: 0; }
@@ -142,9 +165,12 @@ h1, h2, p { margin: 0; }
   .bans .tips li:nth-child(n + 6) { display: none; }
   .head input { font-size: 18px; }
   .picked { font-size: 26px; min-height: 60px; }
+  .aspect { padding: 0 8px; }
+  .odds { min-width: 44px; font-size: 20px; }
+  .head .name { gap: 6px; }
   /* Daftar hero baru muncul saat mencari, agar papan tetap terlihat. */
   .search:placeholder-shown + .heroes, .now p { display: none; }
-  .actions button { flex: 1 1 40%; font-size: 13px; }
+  .actions button, .actions .main { flex: 1 1 40%; font-size: 13px; }
   :root { --row: 26px; }
 }
 @media (prefers-reduced-motion: reduce) { * { animation: none !important; transition: none !important; } }
@@ -182,6 +208,7 @@ let state = emptyState();
 let undo = [];
 let chosen = null;   // slot yang diklik: {t, kind, key}; key = lane atau nomor ban
 let tips = null;     // jawaban server terakhir
+let analysis = null;
 let stale = false;
 let justPicked = null;
 let request = null;
@@ -240,7 +267,7 @@ function setTeam(t, value) {
     state = emptyState();
     state.teams[1 - t] = { ...other, picks: {}, bans: [] };
     if (team) Object.assign(state.teams[t], { team: name, coach: team.coach, players: [...team.players] });
-    tips = null;
+    tips = analysis = null;
   });
   if (ready()) focusSearch();
 }
@@ -278,6 +305,7 @@ function swapSides() {
     state.teams.reverse();
     for (const game of state.previous) { game.picks.reverse(); game.bans.reverse(); game.winner = 1 - game.winner; }
     tips?.reverse();
+    analysis = null;
   });
 }
 
@@ -295,7 +323,7 @@ function clearDraft() {
 function undoLast() {
   if (!undo.length) return;
   state = JSON.parse(undo.pop());
-  tips = null;
+  tips = analysis = null;
   after();
 }
 
@@ -304,7 +332,7 @@ function undoLast() {
 async function refresh() {
   request?.abort();
   showError("");
-  if (!ready()) { tips = null; stale = false; return render(); }
+  if (!ready()) { tips = analysis = null; stale = false; return render(); }
   const mine = request = new AbortController();
   stale = true;
   $("board").classList.add("stale");
@@ -314,6 +342,7 @@ async function refresh() {
     const body = await response.json();
     if (!response.ok) throw new Error(typeof body.detail === "string" ? body.detail : "Draft ditolak server. Batalkan langkah terakhir.");
     tips = body.teams;
+    analysis = body.analysis;
     stale = false;
     render();
   } catch (error) {
@@ -358,7 +387,9 @@ function headCell(t) {
     onfocus: event => event.target.select(), 
     // Ditunda agar Tab selesai memindahkan fokus sebelum papan digambar ulang.
     onchange: event => setTimeout(setTeam, 0, t, event.target.value) });
-  return h("section", { className: `cell head ${SIDES[t]}` }, input,
+  const win = analysis && Math.round(analysis.win * 100);
+  return h("section", { className: `cell head ${SIDES[t]}` },
+    h("div", { className: "name" }, input, analysis && h("div", { className: "odds" }, `${t ? 100 - win : win}%`, h("small", {}, "menang"))),
     !info ? h("p", {}, "Ketik nama tim, lalu pilih dari daftar")
       : info.recent < 10 ? h("p", { className: "few" }, `Data sedikit: ${info.recent} game dalam 60 hari terakhir. Saran lebih mengikuti meta.`)
       : h("p", {}, `${info.games} game, terakhir ${shortDate(info.last)}${info.coach ? `. Coach ${info.coach}` : ""}`));
@@ -384,6 +415,62 @@ function laneCell(t, lane) {
     hero ? h("div", { className: `picked${justPicked === `${t}${lane}` ? " new" : ""}`, "aria-hidden": "true" }, hero) : tipList(t, "picks", lane));
 }
 
+const signed = x => x.toLocaleString("id-ID", { signDisplay: "always", minimumFractionDigits: 1 });
+const sides = p => { const blue = Math.round(p * 100); return [blue, 100 - blue].map(x => ({ text: `${x}%`, width: x })); };
+
+// Satu baris analisa: nilai biru, nama aspek di tengah, nilai merah.
+function aspect(name, [blue, red]) {
+  const cell = (side, value) => {
+    const bar = h("i");
+    bar.style.width = `${value.width ?? 0}%`;
+    return h("div", { className: `cell aspect ${side}` }, bar, h("span", {}, value.text));
+  };
+  return [h("div", { className: "spine small" }, name), cell("blue", blue), cell("red", red)];
+}
+
+const group = (title, note) => h("p", { className: "group" }, h("b", {}, title), ` ${note}`);
+
+// Nilai pasangan hero dalam simpangan baku; selisih kecil tidak berarti apa-apa.
+function better(value) {
+  if (Math.abs(value) < 0.5) return [{ text: "setara" }, { text: "setara" }];
+  const good = { text: "lebih baik", width: Math.min(Math.abs(value) / 3, 1) * 100 };
+  return value > 0 ? [good, { text: "" }] : [{ text: "" }, good];
+}
+
+function summary(a) {
+  const best = a.draft > 0.5 ? 0 : 1;
+  const chance = t => Math.round((t ? 1 - a.draft : a.draft) * 100);
+  const title = a.verdict === "seimbang" ? ["Kedua draft seimbang"]
+    : ["Draft ", teamName(best), a.verdict === "jelas" ? " lebih kuat" : " sedikit lebih kuat"];
+  const early = a.phases.early - a.draft;
+  const heroes = a.key.flatMap((k, i) => [i ? ", " : "", `${k.hero} ${signed(k.points)} poin (`, teamName(k.team), ")"]);
+  return h("section", { className: "summary" }, h("h2", {}, ...title),
+    h("p", {}, "Paling berpengaruh pada peluang menang: ", ...heroes, "."),
+    Math.abs(early) >= 0.02 && h("p", {}, "Game yang selesai di bawah 13 menit lebih menguntungkan ", teamName(early > 0 ? 0 : 1), "."),
+    h("p", {}, `Dari kekuatan tim saja, peluang menangnya ${sides(a.team).map(x => x.text).join(" banding ")}.`));
+}
+
+function analysisRows(a) {
+  const levels = pair => pair.map(x => ({ text: x.level, width: x.rank * 100 }));
+  const experience = a.experience.map(list => {
+    const known = list.filter(n => n !== null);
+    const mean = known.length ? Math.round(known.reduce((x, y) => x + y) / known.length) : null;
+    return { text: mean === null ? "tidak diketahui" : `rata-rata ${mean} game`, width: Math.min((mean ?? 0) / 40, 1) * 100 };
+  });
+  return [
+    summary(a),
+    group("Dari hasil match.", "Sudah diuji pada game yang tidak dipakai melatih."),
+    ...aspect("Menang", sides(a.win)), ...aspect("Draft saja", sides(a.draft)), ...aspect("Early", sides(a.phases.early)),
+    group("Dari hasil match, bukti lemah.", "Belum terbukti membantu menebak pemenang, jadi tidak ikut menentukan kesimpulan."),
+    ...aspect("Mid", sides(a.phases.mid)), ...aspect("Late", sides(a.phases.late)),
+    ...aspect("Sinergi", better(a.synergy)), ...aspect("Counter", better(a.counter)), ...aspect("Pengalaman", experience),
+    group("Rubrik.", "Dari role dan specialty hero, dibanding draft turnamen lain. Bukan hasil match."),
+    ...aspect("Objective", levels(a.rubric.objective)), ...aspect("Teamfight", levels(a.rubric.teamfight)),
+    ...aspect("Pick-off", levels(a.rubric.pickoff)), ...aspect("Frontline", levels(a.rubric.frontline)),
+    ...aspect("Damage", a.magic.map(n => ({ text: n === 5 ? "semua magic" : n === 0 ? "semua fisik" : `${5 - n} fisik, ${n} magic` }))),
+  ];
+}
+
 function renderBoard() {
   const wins = [0, 1].map(t => state.previous.filter(g => g.winner === t).length);
   const rows = [h("div", { className: "spine" }, h("div", { className: "score" },
@@ -391,9 +478,11 @@ function renderBoard() {
   if (ready()) {
     rows.push(h("div", { className: "spine" }, "Ban"), bansCell(0), bansCell(1));
     for (const lane of LANES) rows.push(h("div", { className: "spine" }, LANE_NAMES[lane]), laneCell(0, lane), laneCell(1, lane));
+    if (full() && analysis?.complete) rows.push(...analysisRows(analysis));
   } else rows.push(h("p", { className: "hint" }, "Pilih dua tim untuk melihat hero yang paling mungkin mereka ban dan pick."));
   $("board").replaceChildren(...rows);
   $("board").classList.toggle("stale", stale);
+  $("board").classList.toggle("done", ready() && full());
   justPicked = null;
 }
 
@@ -495,7 +584,7 @@ async function start() {
   $("source").replaceChildren("Data sampai ", shortDate(options.until), " dari ",
     h("a", { href: "https://liquipedia.net/mobilelegends/Main_Page", target: "_blank", rel: "noreferrer" }, "Liquipedia"), " (",
     h("a", { href: "https://creativecommons.org/licenses/by-sa/3.0/", target: "_blank", rel: "noreferrer" }, "CC-BY-SA 3.0"),
-    "). Persentase menunjukkan kebiasaan, bukan pilihan terbaik.");
+    "). Persentase hero menunjukkan kebiasaan, bukan pilihan terbaik.");
   restore();
   render();
   refresh();

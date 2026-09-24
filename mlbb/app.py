@@ -9,8 +9,9 @@ from fastapi import FastAPI, HTTPException
 from fastapi.responses import FileResponse
 from pydantic import BaseModel, Field
 
+from mlbb.analysis import Analyst
 from mlbb.heroes import LANES
-from mlbb.parse import GAMES, ROSTERS
+from mlbb.parse import GAMES, HERO_INFO, ROSTERS
 from mlbb.predict import Predictor
 
 PAGE = Path(__file__).parent / "static" / "index.html"
@@ -91,7 +92,7 @@ def check(draft, teams, heroes):
     return None
 
 
-def create_app(predictor, games, rosters):
+def create_app(predictor, analyst, games, rosters):
     app = FastAPI(title="MLBB Draft Predictor")
     options = {"teams": team_options(games, rosters), "heroes": hero_options(predictor.heroes, games),
                "until": games.date.max()}
@@ -118,7 +119,8 @@ def create_app(predictor, games, rosters):
             result = predictor.predict(me, foe)
             out.append({"picks": {lane: top(p, 5) for lane, p in result["picks"].items()},
                         "bans": top(result["bans"], 10)})
-        return {"teams": out}
+        analysis = analyst.analyze(*((s.team, s.players, s.picks) for s in draft.teams))
+        return {"teams": out, "analysis": analysis}
 
     return app
 
@@ -126,8 +128,10 @@ def create_app(predictor, games, rosters):
 def main():
     games = pd.read_csv(GAMES, keep_default_na=False)
     rosters = pd.read_csv(ROSTERS, keep_default_na=False)
+    predictor = Predictor(games=games)
+    analyst = Analyst(games, pd.read_csv(HERO_INFO, keep_default_na=False), predictor.heroes)
     # Hanya untuk komputer ini; tidak ada login.
-    uvicorn.run(create_app(Predictor(games=games), games, rosters), host="127.0.0.1", port=8000)
+    uvicorn.run(create_app(predictor, analyst, games, rosters), host="127.0.0.1", port=8000)
 
 
 if __name__ == "__main__":
