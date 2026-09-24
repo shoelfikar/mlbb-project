@@ -1,0 +1,69 @@
+import copy
+
+import pandas as pd
+import pytest
+from fastapi.testclient import TestClient
+from test_model import HEROES, make_games
+
+from mlbb import model
+from mlbb.app import create_app
+from mlbb.heroes import LANES
+from mlbb.predict import Predictor
+
+EMPTY = {"teams": [{"team": "a", "coach": "ca", "players": [f"p1{i}" for i in range(5)]},
+                   {"team": "b", "coach": "cb", "players": [""] * 5}]}
+
+
+@pytest.fixture(scope="module")
+def client():
+    games = make_games()
+    # Game terakhir: player roam tim a tidak tercatat, jadi dipakai yang terakhir diketahui.
+    games.loc[games.index[-1], "t1_roam_player"] = ""
+    pick, ban = model.build(model.draft_states(games, HEROES, "2026-01-05", "9999", 2))
+    bundle = {"pick": model.fit(pick, max_iter=5), "ban": model.fit(ban, max_iter=5), "heroes": HEROES}
+    rosters = pd.DataFrame([("R", "a", "p10", "Pemain Satu", "exp", True), ("R", "a", "sub", "Cadangan", "", False),
+                            ("R", "a", "ca", "Pelatih", "head coach", False)],
+                           columns=["root", "team", "player", "name", "role", "starter"])
+    return TestClient(create_app(Predictor(bundle, games), games, rosters))
+
+
+def test_page_and_options(client):
+    assert "<title>" in client.get("/").text
+    options = client.get("/api/options").json()
+    team = next(t for t in options["teams"] if t["team"] == "a")
+    assert team["players"] == [f"p1{i}" for i in range(5)] and team["coach"] == "ca" and team["games"] == 60
+    assert {"id": "p10", "name": "Pemain Satu"} in team["roster"] and {"id": "sub", "name": "Cadangan"} in team["roster"]
+    assert "ca" not in [p["id"] for p in team["roster"]]
+    assert len(options["heroes"]) == len(HEROES) and set(options["heroes"][0]["lanes"]) == set(LANES)
+
+
+def test_predict_follows_the_draft(client):
+    empty = client.post("/api/predict", json=EMPTY).json()["teams"]
+    assert [len(side["bans"]) for side in empty] == [10, 10]
+    assert all(len(tips) == 5 for side in empty for tips in side["picks"].values())
+
+    draft = copy.deepcopy(EMPTY)
+    draft["teams"][0] |= {"picks": {"mid": "H01"}, "bans": ["H02"]}
+    draft["teams"][1] |= {"bans": ["H03", "H04", "H05", "H06", "H07"]}
+    draft["previous"] = [{"picks": [HEROES[:5], HEROES[5:10]], "bans": [HEROES[10:15], HEROES[15:20]], "winner": 1}]
+    blue, red = client.post("/api/predict", json=draft).json()["teams"]
+    assert set(blue["picks"]) == set(LANES) - {"mid"} and set(red["picks"]) == set(LANES)
+    assert red["bans"] == []
+    shown = {tip["hero"] for side in (blue, red) for tips in [*side["picks"].values(), side["bans"]] for tip in tips}
+    assert not shown & set(HEROES[1:8])
+
+
+@pytest.mark.parametrize("change, message", [
+    ({"team": "zzz"}, "Tim tidak dikenal: zzz"),
+    ({"team": "b"}, "tidak boleh sama"),
+    ({"bans": ["Zilong"]}, "Hero tidak dikenal: Zilong"),
+    ({"bans": ["H01"], "picks": {"exp": "H01"}}, "H01 dipakai dua kali"),
+    ({"bans": HEROES[:6]}, "at most 5"),
+    ({"picks": {"tengah": "H01"}}, "Input should be"),
+    ({"players": ["p10"]}, "at least 5"),
+])
+def test_invalid_drafts_are_rejected(client, change, message):
+    draft = copy.deepcopy(EMPTY)
+    draft["teams"][0] |= change
+    response = client.post("/api/predict", json=draft)
+    assert response.status_code == 422 and message in response.text
