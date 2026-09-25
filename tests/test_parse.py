@@ -1,7 +1,7 @@
 import pytest
 
 from mlbb.heroes import HeroNames, parse_aliases
-from mlbb.parse import LANES, parse_date, parse_matches, parse_rosters, parse_wiki, problems, separate_women
+from mlbb.parse import LANES, parse_date, parse_hero, parse_length, parse_matches, parse_rosters, parse_wiki, problems, separate_women
 
 LUA = """return {
 	['phoveus'] = 'Phoveus', ['phove'] = 'Phoveus', ['suyou'] = 'Suyou', ['yve'] = 'Yve',
@@ -65,7 +65,7 @@ def test_match_with_skip_and_substitute():
     (row,), stats = parse()
     assert stats == {"map kosong/skip": 1}
     assert (row["team1"], row["team2"], row["side1"], row["winner"]) == ("evos", "rrq hoshi", "red", "2")
-    assert row["date"] == "2025-03-07"
+    assert row["date"] == "2025-03-07" and row["minutes"] == 13.22
     assert [row[f"t1_{lane}"] for lane in LANES] == ["Phoveus", "Suyou", "Yve", "Granger", "Chou"]
     assert [row[f"t1_ban{i}"] for i in range(1, 6)] == ["Yi Sun-shin", "Yu Zhong", "Luo Yi", "Valentina", "X.Borg"]
     assert row["t2_ban5"] == ""
@@ -105,3 +105,19 @@ def test_womens_teams_get_their_own_name():
 ])
 def test_dates(raw, expected):
     assert parse_date(raw) == expected
+
+
+@pytest.mark.parametrize("raw, minutes", [
+    ("13:30", 13.5), ("9:15", 9.25), ("18.06", 18.1), ("", ""), ("Default", ""), ("0:00", ""), ("17:75", ""), ("1523", "")])
+def test_game_length(raw, minutes):
+    assert parse_length(raw) == minutes
+
+
+def test_hero_attributes():
+    page = """{{Infobox hero
+|name=Fanny|primaryrole=Assassin|secondaryrole=
+|specialty1=Chase|specialty2=Finisher|hp=2267}}
+{{AbilityCard|desc=Deals {{bgcolortext|x|Physical Damage}} and {{bgcolortext|x|Physical Damage}}, then Magic Damage.}}"""
+    assert parse_hero("Fanny", page) == {
+        "hero": "Fanny", "roles": "assassin", "specialties": "chase|finisher", "hp": "2267", "physical": 2, "magic": 1}
+    assert parse_hero("X", "") is None

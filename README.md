@@ -1,12 +1,10 @@
 # MLBB Draft Predictor
 
-Memprediksi hero yang akan di-pick dan di-ban di turnamen Mobile Legends: Bang Bang, untuk kedua tim, sebelum match maupun selama draft berjalan.
+Memprediksi hero yang akan di-pick dan di-ban di turnamen Mobile Legends: Bang Bang, untuk kedua tim, sebelum match maupun selama draft berjalan. Setelah draft selesai, kekuatan kedua draft dibandingkan.
 
 Prediksi dipelajari dari history draft turnamen: meta terbaru, kebiasaan player, tim, dan coach, serta hero yang sudah dipakai di seri yang sama.
 
 ![Papan draft NAVI melawan Bigetron: saran pick per role dan ban untuk kedua tim](docs/papan-draft.jpg)
-
-> Analisa kekuatan draft kedua tim sedang dikembangkan.
 
 ## Seberapa akurat
 
@@ -18,6 +16,16 @@ Diuji pada 2.047 game sejak 1 Agustus 2026 yang tidak dipakai untuk melatih mode
 | Hero asli ada di 5 saran teratas, setelah semua ban | 73,7% | **77,9%** |
 | Hero asli ada di 5 saran teratas, 3 pick per tim terlihat | 76,9% | **82,1%** |
 | Ban asli yang ada di 10 saran teratas, draft kosong | 2,66 dari 5 | **3,06 dari 5** |
+
+Peluang menang diuji pada game yang sama:
+
+| Dasar tebakan | Pemenang tertebak benar |
+|---|---|
+| Kekuatan tim saja | 65,3% |
+| Draft saja | 55,2% |
+| Kekuatan tim + draft | **65,6%** |
+
+Kekuatan tim jauh lebih menentukan daripada draft. Tambahan dari draft kecil, tetapi terbukti membuat persentasenya lebih tepat. Saat papan menulis 60-65%, tim itu menang 64% dari waktu.
 
 Rinciannya, termasuk hasil per turnamen dan kalibrasi persentase, ada di [notebooks/evaluasi.ipynb](notebooks/evaluasi.ipynb).
 
@@ -61,9 +69,19 @@ Meta berubah cepat, jadi ulangi langkah 1 sampai 3, lalu jalankan ulang papan dr
 
 1. **Pilih dua tim.** Lineup terisi dari game terakhir mereka; ganti player jika cadangan turun.
 2. **Masukkan ban dan pick** dengan mengklik saran, atau ketik nama hero lalu Enter. Urutan giliran hanya petunjuk, slot mana pun boleh diisi kapan saja.
-3. **Setelah draft penuh, pilih pemenangnya** untuk lanjut ke game berikutnya. Hero yang sudah dipakai di seri itu ikut memengaruhi saran.
+3. **Baca analisanya.** Setelah 10 pick masuk, perbandingan kedua draft muncul di bawah papan.
+4. **Pilih pemenangnya** untuk lanjut ke game berikutnya. Hero yang sudah dipakai di seri itu ikut memengaruhi saran.
 
 Role pick ditebak dari kebiasaan hero. Jika salah, klik slotnya lalu pilih "Pindah ke". Ctrl+Z atau Cmd+Z membatalkan langkah terakhir. Draft tersimpan di browser, jadi aman jika halaman dimuat ulang.
+
+### Membaca analisa draft
+
+![Analisa draft: kesimpulan, persentase dari hasil match, dan rubrik](docs/analisa-draft.jpg)
+
+- **Menang** menggabungkan kekuatan tim, side, dan draft. **Draft saja** menganggap kedua tim sama kuat, jadi biasanya dekat 50%.
+- **Bukti lemah** berarti aspek itu dihitung dari hasil match, tetapi belum terbukti membantu menebak pemenang. Aspek itu tidak ikut menentukan kesimpulan.
+- **Rubrik** (objective, teamfight, pick-off, frontline, damage) berasal dari role dan specialty hero di Liquipedia, bukan dari hasil match, dan tidak memengaruhi persentase.
+- Match lama sudah ikut dilatih, jadi analisanya terlihat lebih tepat daripada untuk match baru.
 
 ## Contoh pemakaian dari Python
 
@@ -115,11 +133,12 @@ Liquipedia API -> fetch -> parse -> features -> model -> predict -> app
 | Modul | Tugas |
 |---|---|
 | [`fetch.py`](mlbb/fetch.py) | Mengambil halaman turnamen S-Tier dan A-Tier sejak 2025 |
-| [`parse.py`](mlbb/parse.py) | Mengubah wikitext menjadi tabel game dan roster, serta membuang draft yang tidak bisa dipercaya |
+| [`parse.py`](mlbb/parse.py) | Mengubah wikitext menjadi tabel game, roster, dan atribut hero, serta membuang draft yang tidak bisa dipercaya |
 | [`features.py`](mlbb/features.py) | Menghitung history yang bobotnya mengecil seiring waktu, tanpa membocorkan hasil match |
 | [`model.py`](mlbb/model.py) | Menilai ulang kandidat baseline dengan gradient boosting |
 | [`train.py`](mlbb/train.py) | Evaluasi dan pelatihan model akhir |
 | [`predict.py`](mlbb/predict.py) | Mengubah kondisi draft menjadi persentase |
+| [`analysis.py`](mlbb/analysis.py) | Menghitung peluang menang, kekuatan draft, dan rubrik |
 | [`app.py`](mlbb/app.py) | Papan draft di browser, hanya untuk komputer sendiri |
 
 Jalankan test dengan `uv run pytest`.
@@ -128,7 +147,7 @@ Jalankan test dengan `uv run pytest`.
 
 - **Urutan pick tidak diketahui.** Liquipedia mencatat pick per role, bukan per giliran, sehingga first pick tidak bisa diprediksi.
 - **Lineup diturunkan dari roster** dan catatan pergantian pemain, karena player per game tidak dicatat. Sebagian bisa keliru.
-- **Ini prediksi kebiasaan, bukan saran untuk menang.** Persentase menunjukkan seberapa mungkin hero dipilih, bukan seberapa bagus hero itu.
+- **Saran hero adalah kebiasaan, bukan pilihan terbaik.** Persentasenya menunjukkan seberapa mungkin hero dipilih, bukan seberapa bagus hero itu.
 
 ## Lisensi
 

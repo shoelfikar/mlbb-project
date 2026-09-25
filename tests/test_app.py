@@ -3,9 +3,11 @@ import copy
 import pandas as pd
 import pytest
 from fastapi.testclient import TestClient
+from test_analysis import make_info
 from test_model import HEROES, make_games
 
 from mlbb import model
+from mlbb.analysis import Analyst
 from mlbb.app import create_app
 from mlbb.heroes import LANES
 from mlbb.predict import Predictor
@@ -24,7 +26,7 @@ def client():
     rosters = pd.DataFrame([("R", "a", "p10", "Pemain Satu", "exp", True), ("R", "a", "sub", "Cadangan", "", False),
                             ("R", "a", "ca", "Pelatih", "head coach", False)],
                            columns=["root", "team", "player", "name", "role", "starter"])
-    return TestClient(create_app(Predictor(bundle, games), games, rosters))
+    return TestClient(create_app(Predictor(bundle, games), Analyst(games, make_info(), HEROES), games, rosters))
 
 
 def test_page_and_options(client):
@@ -38,7 +40,9 @@ def test_page_and_options(client):
 
 
 def test_predict_follows_the_draft(client):
-    empty = client.post("/api/predict", json=EMPTY).json()["teams"]
+    body = client.post("/api/predict", json=EMPTY).json()
+    assert 0 < body["analysis"]["win"] < 1 and not body["analysis"]["complete"]
+    empty = body["teams"]
     assert [len(side["bans"]) for side in empty] == [10, 10]
     assert all(len(tips) == 5 for side in empty for tips in side["picks"].values())
 
