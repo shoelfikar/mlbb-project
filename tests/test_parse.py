@@ -1,3 +1,5 @@
+from collections import Counter
+
 import pytest
 
 from mlbb.heroes import HeroNames, parse_aliases
@@ -16,7 +18,7 @@ HEROES = parse_aliases(LUA)
 ROSTER = """
 {{TeamCard
 |team=EVOS
-|p1=A1|p2=A2|p3=A3|p4=A4|p4link=A4 (Indonesian player)|p5=A5
+|p1=A1|p1link=false|p2=A2|p3=A3|p4=A4|p4link=A4 (Indonesian player)|p5=A5
 |t2p1=SubJgl|t2pos1=jgl|t2p1dnp=true
 |t3p1=Boss|t3pos1=Head Coach
 |t3p2=Data|t3pos2=Analyst
@@ -55,7 +57,6 @@ MATCH = """
 
 
 def parse(match=MATCH):
-    from collections import Counter
     stats = Counter()
     rows = parse_matches(parse_wiki(match), HeroNames(HEROES), parse_rosters(parse_wiki(ROSTER)), "P", stats)
     return rows, stats
@@ -69,7 +70,7 @@ def test_match_with_skip_and_substitute():
     assert [row[f"t1_{lane}"] for lane in LANES] == ["Phoveus", "Suyou", "Yve", "Granger", "Chou"]
     assert [row[f"t1_ban{i}"] for i in range(1, 6)] == ["Yi Sun-shin", "Yu Zhong", "Luo Yi", "Valentina", "X.Borg"]
     assert row["t2_ban5"] == ""
-    assert [row[f"t1_{lane}_player"] for lane in LANES] == ["a1", "subjgl", "a3", "a4 (indonesian player)", "a5"]
+    assert [row[f"t1_{lane}_player"] for lane in LANES] == ["a1 (tanpa halaman)", "subjgl", "a3", "a4 (indonesian player)", "a5"]
     assert [row[f"t2_{lane}_player"] for lane in LANES] == ["b1", "b2", "b3", "b4", "b5"]
     assert (row["coach1"], row["coach2"]) == ("boss", "khez")
     assert problems(row) == ""
@@ -88,6 +89,25 @@ def test_sub_and_staff_are_not_starters():
     roster = parse_rosters(parse_wiki(ROSTER))
     assert sum(r["starter"] for r in roster) == 10
     assert {r["role"] for r in roster if r["player"] in ("subjgl", "b6")} == {"jungle"}
+
+
+TAKEOVER_ROSTER = """{{Opponent|Cyberhero|players={{Persons
+|{{Person|Baru|role=exp}}|{{Person|Dobel|role=jgl}}|{{Person|Dobel|role=mid}}
+|{{Person|Keluar Awal|role=exp|status=former}}|{{Person|Lama|role=exp|status=former}}
+|{{Person|Tidak Main|role=exp|status=former|played=false}}}}}}"""
+
+
+@pytest.mark.parametrize("page, date, exp", [
+    ("BetBoom Rise of Legends/Season 10/Regular Season", "May 7, 2026", "lama"),
+    ("BetBoom Rise of Legends/Season 10/Playoffs", "August 22, 2026", "baru"),
+    ("P", "May 7, 2026", "baru"),
+])
+def test_lineup_before_and_after_a_takeover(page, date, exp):
+    match = MATCH.replace("rrq hoshi", "Cyberhero").replace("March 7, 2025", date)
+    (row,) = parse_matches(parse_wiki(match), HeroNames(HEROES), parse_rosters(parse_wiki(TAKEOVER_ROSTER)), page, Counter())
+    assert (row["team2"], row["t2_exp_player"]) == ("cyberhero", exp)
+    # Player yang tertulis di dua role hanya dihitung sekali.
+    assert (row["t2_jungle_player"], row["t2_mid_player"]) == (("dobel", "") if exp == "baru" else ("", ""))
 
 
 def test_womens_teams_get_their_own_name():
