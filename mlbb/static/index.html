@@ -41,7 +41,7 @@ h1, h2, p { margin: 0; }
 .blue { --side: var(--blue); --bar: var(--blue-bar); }
 .red { --side: var(--red); --bar: var(--red-bar); }
 
-.head { padding-block: 14px; }
+.head { padding-block: 12px; }
 .head input { width: 100%; padding: 4px 8px; border: 0; border-bottom: 3px solid var(--side); border-radius: 4px 4px 0 0;
   background: #ffffffb8; font: 600 24px/1.25 var(--condensed); text-transform: uppercase; }
 .head input::placeholder { text-transform: none; color: var(--muted); opacity: 1; }
@@ -148,6 +148,39 @@ h1, h2, p { margin: 0; }
 .error { padding: 8px 10px; border-radius: 6px; background: #ffe1de; color: #7c141b; font-size: 13px; }
 .error:empty { display: none; }
 
+/* Hero andalan */
+.more { flex: none; padding: 2px 8px; border: 1px solid var(--side); border-radius: 4px; background: #ffffff8a; color: var(--side); font-size: 13px; }
+.more:hover { background: #fff; }
+.more.icon { width: 28px; height: 26px; padding: 0; display: grid; place-content: center; }
+.who { display: flex; gap: 4px; }
+.about { display: flex; flex-wrap: wrap; gap: 4px 12px; align-items: center; margin-top: 6px; }
+.head .about p { margin: 0; }
+.red .about { flex-direction: row-reverse; }
+.top { width: min(680px, calc(100vw - 24px)); max-height: calc(100vh - 40px); padding: 0; border: 0; border-top: 6px solid var(--side); border-radius: 8px;
+  color: var(--ink); overflow-y: auto; }
+.top::backdrop { background: #17203d99; }
+.top > div { padding: 16px 20px 20px; }
+.top header { display: flex; gap: 12px; align-items: start; justify-content: space-between; }
+.top h2 { font: 600 26px/1.15 var(--condensed); }
+.top header p { font-size: 13px; color: var(--muted); }
+.choices { display: flex; flex-wrap: wrap; gap: 4px; margin-top: 12px; }
+.choices button, .close { min-height: 32px; padding: 3px 10px; border: 1px solid #b9c2d8; border-radius: 6px; background: #fff; }
+.choices button:hover:enabled, .close:hover { border-color: var(--side); }
+.choices button[aria-pressed=true] { border-color: var(--side); background: var(--side); color: #fff; }
+.choices button:disabled { opacity: .45; }
+.choices + .choices { margin-top: 8px; font-size: 13px; }
+.top table { width: 100%; margin-top: 14px; border-collapse: collapse; font-variant-numeric: tabular-nums; }
+.top th { padding: 4px 8px; text-align: left; font-size: 13px; font-weight: 600; color: var(--muted); }
+.top td { height: 32px; padding: 0 8px; border-top: 1px solid #e3e7f0; }
+.top td:first-child { font: 600 18px/1 var(--condensed); }
+.top td:nth-child(4), .top .gone small { white-space: nowrap; }
+.top .count { position: relative; width: 30%; }
+.top .count i { position: absolute; inset: 5px auto 5px 0; border-radius: 0 3px 3px 0; background: var(--bar); }
+.top .count span { position: relative; }
+.top .gone td:first-child span { text-decoration: line-through; color: var(--muted); }
+.top .gone small { margin-left: 8px; padding: 1px 6px; border-radius: 4px; background: var(--ink); color: #fff; font: 12px/1.4 "Avenir Next", "Segoe UI", system-ui, sans-serif; }
+.empty { margin-top: 16px; }
+
 /* Dua kolom saran ban hanya muat di papan yang lebar. */
 @container (max-width: 960px) {
   .bans .tips { grid-template: none / 1fr; grid-auto-flow: row; }
@@ -171,6 +204,10 @@ h1, h2, p { margin: 0; }
   .aspect { padding: 0 8px; }
   .odds { min-width: 44px; font-size: 20px; }
   .head .name { gap: 6px; }
+  .top > div { padding: 12px; }
+  .top td, .top th { padding-inline: 4px; }
+  .top .last { display: none; }
+  .top .gone small { display: table; margin: 2px 0 4px; }
   /* Daftar hero baru muncul saat mencari, agar papan tetap terlihat. */
   .search:placeholder-shown + .heroes, .now p { display: none; }
   .actions button, .actions .main { flex: 1 1 40%; font-size: 13px; }
@@ -193,6 +230,7 @@ h1, h2, p { margin: 0; }
   <div class="actions" id="actions"></div>
 </aside>
 <datalist id="teams"></datalist>
+<dialog class="top" id="top" aria-labelledby="top-title"></dialog>
 <script>
 const LANES = ["exp", "jungle", "mid", "gold", "roam"];
 const LANE_NAMES = { exp: "EXP", jungle: "Jungle", mid: "Mid", gold: "Gold", roam: "Roam" };
@@ -393,9 +431,9 @@ function headCell(t) {
   const win = analysis && Math.round(analysis.win * 100);
   return h("section", { className: `cell head ${SIDES[t]}` },
     h("div", { className: "name" }, input, analysis && h("div", { className: "odds" }, `${t ? 100 - win : win}%`, h("small", {}, "menang"))),
-    !info ? h("p", {}, "Ketik nama tim, lalu pilih dari daftar")
-      : info.recent < 10 ? h("p", { className: "few" }, `Data sedikit: ${info.recent} game dalam 60 hari terakhir. Saran lebih mengikuti meta.`)
-      : h("p", {}, `${info.games} game, terakhir ${shortDate(info.last)}${info.coach ? `. Coach ${info.coach}` : ""}`));
+    !info ? h("p", {}, "Ketik nama tim, lalu pilih dari daftar") : h("div", { className: "about" }, info.recent < 10 ? h("p", { className: "few" }, `Data sedikit: ${info.recent} game dalam 60 hari terakhir. Saran lebih mengikuti meta.`)
+      : h("p", {}, `${info.games} game, terakhir ${shortDate(info.last)}${info.coach ? `. Coach ${info.coach}` : ""}`),
+      h("button", { type: "button", className: "more", id: `top-${t}`, onclick: () => openTop(t, null) }, "Hero andalan")));
 }
 
 function bansCell(t) {
@@ -414,7 +452,11 @@ function laneCell(t, lane) {
     roster.map(p => h("option", { value: p.id }, p.name)), h("option", { value: "" }, "Player lain"));
   select.value = roster.some(p => p.id === team.players[i]) ? team.players[i] : "";
   return h("section", { className: `cell lane ${SIDES[t]}` },
-    h("div", { className: "own" }, select, slotButton(t, "picks", lane, hero, "Pilih hero")),
+    h("div", { className: "own" },
+      h("div", { className: "who" }, select, h("button", { type: "button", className: "more icon", id: `top-${t}-${lane}`,
+        disabled: !select.value, title: "Hero andalan", "aria-label": `Hero andalan player ${LANE_NAMES[lane]} ${team.team}`,
+        onclick: () => openTop(t, lane) }, barsIcon())),
+      slotButton(t, "picks", lane, hero, "Pilih hero")),
     hero ? h("div", { className: `picked${justPicked === `${t}${lane}` ? " new" : ""}`, "aria-hidden": "true" }, hero) : tipList(t, "picks", lane));
 }
 
@@ -472,6 +514,91 @@ function analysisRows(a) {
     ...aspect("Pick-off", levels(a.rubric.pickoff)), ...aspect("Frontline", levels(a.rubric.frontline)),
     ...aspect("Damage", a.magic.map(n => ({ text: n === 5 ? "semua magic" : n === 0 ? "semua fisik" : `${5 - n} fisik, ${n} magic` }))),
   ];
+}
+
+function barsIcon() {
+  const svg = document.createElementNS("http://www.w3.org/2000/svg", "svg");
+  for (const [key, value] of Object.entries({ viewBox: "0 0 14 12", width: 14, height: 12, "aria-hidden": "true" })) svg.setAttribute(key, value);
+  const path = document.createElementNS("http://www.w3.org/2000/svg", "path");
+  path.setAttribute("d", "M0 0h14v3H0zM0 4.5h9v3H0zM0 9h5v3H0z");
+  path.setAttribute("fill", "currentColor");
+  svg.append(path);
+  return svg;
+}
+
+// ---------- hero andalan ----------
+
+let view = null; // {t, player: lane atau null untuk tim, lane: saringan role, recent}
+
+function openTop(t, player) {
+  view = { t, player, lane: null, recent: true };
+  $("top").className = `top ${SIDES[t]}`;
+  $("top").replaceChildren();
+  $("top").showModal();
+  loadTop();
+}
+
+async function loadTop(change = {}) {
+  const mine = view = { ...view, ...change };
+  const team = state.teams[mine.t];
+  const query = new URLSearchParams({ recent: mine.recent });
+  if (mine.player) query.set("player", team.players[LANES.indexOf(mine.player)]);
+  else {
+    query.set("team", team.team);
+    if (mine.lane) query.set("lane", mine.lane);
+  }
+  let data = null;
+  try {
+    const response = await fetch(`/api/most-picked?${query}`);
+    if (response.ok) data = await response.json();
+  } catch { /* ditangani di bawah */ }
+  if (view === mine) renderTop(data);
+}
+
+function renderTop(data) {
+  const { t, player, lane, recent } = view;
+  const team = state.teams[t], roster = teamOf.get(team.team).roster;
+  const nameOf = l => roster.find(p => p.id === team.players[LANES.indexOf(l)])?.name;
+  const choice = (id, text, pressed, change, disabled = false) => h("button", { type: "button", id: `choice-${id}`, disabled,
+    "aria-pressed": String(pressed), onclick: () => loadTop(change) }, text);
+  const gone = hero => {
+    const banned = state.teams.some(x => x.bans.includes(hero));
+    const owner = state.teams.findIndex(x => Object.values(x.picks).includes(hero));
+    return banned ? "di-ban" : owner === t ? "sudah di-pick" : owner >= 0 ? "di-pick lawan" : "";
+  };
+  const left = data?.heroes.filter(x => !gone(x.hero)).length;
+  const title = player ? [nameOf(player)] : [teamName(t)];
+  const note = !data ? "" : `${data.games} game${data.teams.length > 1 ? `, di tim: ${data.teams.join(", ")}` : ""}`
+    + (data.heroes.length && left < data.heroes.length ? `. ${left} dari ${data.heroes.length} hero ini masih tersedia` : "");
+  const most = data?.heroes[0]?.games;
+
+  const body = !data ? h("p", { className: "empty" }, "Daftar gagal dimuat. Pastikan mlbb.app masih berjalan, lalu buka lagi.")
+    : !data.heroes.length ? h("p", { className: "empty" }, recent ? "Tidak ada game dalam 60 hari terakhir. Pilih \"Sejak 2025\" untuk melihat semuanya." : "Tidak ada game di data.")
+    : h("table", {}, h("thead", {}, h("tr", {}, ["Hero", "Role", "Game", "Menang"].map(x => h("th", { scope: "col" }, x)), h("th", { scope: "col", className: "last" }, "Terakhir"))),
+      h("tbody", {}, data.heroes.map(x => {
+        const bar = h("i"), status = gone(x.hero);
+        bar.style.width = `${x.games / most * 100}%`;
+        return h("tr", { className: status ? "gone" : "" },
+          h("td", {}, h("span", {}, x.hero), status && h("small", {}, status)),
+          h("td", {}, LANE_NAMES[x.lane]),
+          h("td", { className: "count" }, bar, h("span", {}, `${x.games} (${percent(x.games / data.games)})`)),
+          // Di bawah 5 game, persentase menang menyesatkan.
+          h("td", {}, x.games < 5 ? `${x.wins} dari ${x.games}` : percent(x.wins / x.games)),
+          h("td", { className: "last" }, shortDate(x.last)));
+      })));
+
+  const focused = document.activeElement?.id;
+  $("top").replaceChildren(h("div", {},
+    h("header", {}, h("div", {}, h("h2", { id: "top-title" }, "Hero andalan ", ...title), h("p", { "aria-live": "polite" }, note)),
+      h("button", { type: "button", className: "close", onclick: () => $("top").close() }, "Tutup")),
+    h("div", { className: "choices", role: "group", "aria-label": "Tim atau player" },
+      choice("team", "Tim", !player, { player: null, lane: null }),
+      LANES.map(l => choice(l, nameOf(l) ?? "Player lain", player === l, { player: l, lane: null }, !nameOf(l)))),
+    h("div", { className: "choices", role: "group", "aria-label": "Periode dan role" },
+      choice("recent", "60 hari terakhir", recent, { recent: true }), choice("all", "Sejak 2025", !recent, { recent: false }),
+      !player && [null, ...LANES].map(l => choice(`lane-${l}`, l ? LANE_NAMES[l] : "Semua role", lane === l, { lane: l }))),
+    body));
+  $(focused)?.focus();
 }
 
 function renderBoard() {
@@ -551,7 +678,9 @@ function focusSearch() {
 }
 
 $("search").addEventListener("input", renderPool);
+$("top").addEventListener("click", event => { if (event.target === $("top")) $("top").close(); });
 document.addEventListener("keydown", event => {
+  if ($("top").open) return; // dialog punya tombolnya sendiri
   const typing = event.target.matches("input, select");
   if ((event.metaKey || event.ctrlKey) && event.key.toLowerCase() === "z" && !event.shiftKey) {
     if (typing && event.target.id !== "search" || $("search").value) return;
