@@ -39,6 +39,15 @@ def test_page_and_options(client):
     assert len(options["heroes"]) == len(HEROES) and set(options["heroes"][0]["lanes"]) == set(LANES)
 
 
+def test_most_picked(client):
+    team = client.get("/api/most-picked", params={"team": "a", "lane": "mid"}).json()
+    assert team["games"] == 60 and {h["lane"] for h in team["heroes"]} == {"mid"}
+    player = client.get("/api/most-picked", params={"player": "p10", "recent": False}).json()
+    assert player["teams"] == ["a"] and len(player["heroes"]) == 10
+    assert client.get("/api/most-picked").status_code == 422
+    assert client.get("/api/most-picked", params={"team": "a", "lane": "tengah"}).status_code == 422
+
+
 def test_predict_follows_the_draft(client):
     body = client.post("/api/predict", json=EMPTY).json()
     assert 0 < body["analysis"]["win"] < 1 and not body["analysis"]["complete"]

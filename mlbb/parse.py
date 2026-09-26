@@ -94,6 +94,8 @@ def team_key(name):
 
 
 def player_key(name, link=""):
+    # link=false di wiki: player ini tidak punya halaman, dan bukan pemilik halaman bernama sama.
+    link = f"{name} (tanpa halaman)" if link.lower() == "false" else link
     return " ".join((link or name).replace("_", " ").lower().split())
 
 
@@ -112,11 +114,19 @@ def parse_date(raw):
 
 # ---------- roster ----------
 
-def person(team, name, link, role, starter):
+# Tim yang mengambil alih lineup tim lain di tengah turnamen (dari catatan di wiki).
+# Daftar pemain di wiki berisi lineup baru; sebelum tanggal ini mereka memakai lineup berstatus "former".
+TAKEOVERS = {
+    "team yandex": ("BetBoom Rise of Legends/Season 10", "2026-08-27"),
+    "cyberhero": ("BetBoom Rise of Legends/Season 10", "2026-07-29"),
+}
+
+
+def person(team, name, link, role, starter, former=False):
     """`role` bisa berupa "roam, captain"; bagian pertama yang berupa lane menang."""
     role = next((LANE_NAMES[r.strip()] for r in role.split(",") if r.strip() in LANE_NAMES), role)
     return {"team": team, "player": player_key(name, link), "name": name, "role": role,
-            "starter": starter and role in LANES}
+            "starter": starter and role in LANES, "former": former}
 
 
 def parse_team_card(card):
@@ -148,7 +158,7 @@ def parse_participant(opponent):
             if not role and starters < 5:
                 role = LANES[starters]
             starters += 1
-        rows.append(person(team, name, value(p, "link"), role, starter))
+        rows.append(person(team, name, value(p, "link"), role, starter, value(p, "status") == "former"))
     return rows
 
 
@@ -162,13 +172,15 @@ def parse_rosters(code):
     return rows
 
 
-def lineup_of(roster, team):
-    """role -> player untuk pemain utama, plus coach."""
+def lineup_of(roster, team, former=False):
+    """role -> player untuk pemain utama, plus coach. `former` memilih lineup sebelum diganti."""
     rows = [r for r in roster if r["team"] == team]
     players = {}
     for r in rows:
-        if r["starter"]:
+        if r["starter"] and not former:
             players.setdefault(r["role"], r["player"])
+        elif r["starter"] and r["former"]:
+            players[r["role"]] = r["player"]  # pemain yang keluar lebih dulu ditulis lebih atas
     coaches = [r["player"] for r in rows if "coach" in r["role"]]
     head = [r["player"] for r in rows if r["role"] == "head coach"]
     return players, (head or coaches or [""])[0]
@@ -202,7 +214,9 @@ def parse_matches(code, heroes, roster, page, stats):
         teams = []
         for n in (1, 2):
             team, swaps = opponent_of(match, n)
-            players, coach = lineup_of(roster, team)
+            root, taken_over = TAKEOVERS.get(team, ("", ""))
+            former = bool(root) and page.startswith(root) and parse_date(raw_date) < taken_over
+            players, coach = lineup_of(roster, team, former)
             for incoming, outgoing in swaps:
                 incoming, outgoing = by_name.get(incoming, incoming), by_name.get(outgoing, outgoing)
                 lane = next((l for l, p in players.items() if p == outgoing), None)
@@ -210,6 +224,9 @@ def parse_matches(code, heroes, roster, page, stats):
                     players[lane] = incoming
                 else:
                     stats["substitusi tidak cocok roster"] += 1
+            # Wiki kadang menulis satu player di dua role; yang kedua dianggap tidak diketahui.
+            seen = [players.get(lane) for lane in LANES]
+            players = {lane: p for i, (lane, p) in enumerate(zip(LANES, seen)) if p and p not in seen[:i]}
             teams.append((team, players, coach))
         for param in match.params:
             number = re.fullmatch(r"map(\d+)", str(param.name).strip())
@@ -329,6 +346,10 @@ def main():
         print("Tim tanpa roster, mungkin ejaan baru untuk TEAM_ALIASES:")
         for (root, team), count in unknown.most_common():
             print(f"  {team} ({count} game) di {root}")
+    picks = pd.concat([games[["date", f"team{t}", f"t{t}_{lane}_player"]].set_axis(["date", "team", "player"], axis=1)
+                       for t in "12" for lane in LANES]).query("player != ''").drop_duplicates()
+    if clashes := sorted(set(picks[picks.duplicated(["date", "player"])].player)):
+        print("Player di dua tim pada hari yang sama; cek roster, TAKEOVERS, atau nama kembar:", ", ".join(clashes))
 
 
 if __name__ == "__main__":

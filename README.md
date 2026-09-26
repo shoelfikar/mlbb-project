@@ -14,8 +14,8 @@ Diuji pada 2.047 game sejak 1 Agustus 2026 yang tidak dipakai untuk melatih mode
 |---|---|---|
 | Hero asli ada di 5 saran teratas, sebelum match | 64,6% | **66,3%** |
 | Hero asli ada di 5 saran teratas, setelah semua ban | 73,7% | **77,9%** |
-| Hero asli ada di 5 saran teratas, 3 pick per tim terlihat | 76,9% | **82,1%** |
-| Ban asli yang ada di 10 saran teratas, draft kosong | 2,66 dari 5 | **3,06 dari 5** |
+| Hero asli ada di 5 saran teratas, 3 pick per tim terlihat | 76,9% | **82,2%** |
+| Ban asli yang ada di 10 saran teratas, draft kosong | 2,66 dari 5 | **3,05 dari 5** |
 
 Peluang menang diuji pada game yang sama:
 
@@ -74,6 +74,16 @@ Meta berubah cepat, jadi ulangi langkah 1 sampai 3, lalu jalankan ulang papan dr
 
 Role pick ditebak dari kebiasaan hero. Jika salah, klik slotnya lalu pilih "Pindah ke". Ctrl+Z atau Cmd+Z membatalkan langkah terakhir. Draft tersimpan di browser, jadi aman jika halaman dimuat ulang.
 
+### Hero andalan player dan tim
+
+![Hero andalan tim: jumlah game, kemenangan, dan hero yang sudah tidak tersedia](docs/hero-andalan.jpg)
+
+Tombol "Hero andalan" di bawah nama tim, atau ikon di samping nama player, membuka 10 hero yang paling sering dipakai. Hero yang sudah di-ban atau di-pick di draft berjalan dicoret.
+
+- Pilih 60 hari terakhir atau semua game sejak 2025. Untuk tim, daftarnya bisa disaring per role.
+- Ini hitungan dari match, bukan prediksi. Untuk player, game di tim lamanya ikut dihitung.
+- Di bawah 5 game, kemenangan ditulis sebagai jumlah ("2 dari 3"), karena persentasenya menyesatkan.
+
 ### Membaca analisa draft
 
 ![Analisa draft: kesimpulan, persentase dari hasil match, dan rubrik](docs/analisa-draft.jpg)
@@ -113,11 +123,11 @@ print("ban", [f"{hero} {p:.0%}" for hero, p in list(result["bans"].items())[:3]]
 Hasilnya, dengan data sampai 20 Desember 2026:
 
 ```
-exp ['Uranus 30%', 'Lukas 13%', 'Alice 9%']
-mid ['Xavier 26%', 'Valir 17%', 'Lylia 13%']
-gold ['Bruno 38%', 'Melissa 15%', 'Clint 13%']
-roam ['Belerick 32%', 'Carmilla 21%', 'Masha 11%']
-ban ['Valir 9%', 'Aulus 9%', 'Esmeralda 9%']
+exp ['Uranus 31%', 'Lukas 14%', 'Alice 9%']
+mid ['Xavier 26%', 'Valir 17%', 'Selena 14%']
+gold ['Bruno 37%', 'Melissa 15%', 'Clint 14%']
+roam ['Belerick 31%', 'Carmilla 21%', 'Masha 11%']
+ban ['Aulus 10%', 'Valir 9%', 'Esmeralda 9%']
 ```
 
 - Player ditulis urut EXP, Jungle, Mid, Gold, Roam. Nama tim, player, dan coach mengikuti ejaan di `data/rosters.csv`.
@@ -139,6 +149,7 @@ Liquipedia API -> fetch -> parse -> features -> model -> predict -> app
 | [`train.py`](mlbb/train.py) | Evaluasi dan pelatihan model akhir |
 | [`predict.py`](mlbb/predict.py) | Mengubah kondisi draft menjadi persentase |
 | [`analysis.py`](mlbb/analysis.py) | Menghitung peluang menang, kekuatan draft, dan rubrik |
+| [`stats.py`](mlbb/stats.py) | Menghitung hero andalan player dan tim |
 | [`app.py`](mlbb/app.py) | Papan draft di browser, hanya untuk komputer sendiri |
 
 Jalankan test dengan `uv run pytest`.

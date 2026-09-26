@@ -13,6 +13,7 @@ from mlbb.analysis import Analyst
 from mlbb.heroes import LANES
 from mlbb.parse import GAMES, HERO_INFO, ROSTERS
 from mlbb.predict import Predictor
+from mlbb.stats import RECENT_DAYS, PickStats
 
 PAGE = Path(__file__).parent / "static" / "index.html"
 STAFF = "coach|analyst|manager"
@@ -44,7 +45,7 @@ class Draft(BaseModel):
 def team_options(games, rosters):
     """Tim dari yang terakhir bermain, dengan lineup game terakhirnya; `games` harus urut tanggal."""
     names = dict(zip(rosters.player, rosters.name))
-    recent_from = str((pd.Timestamp(games.date.max()) - pd.Timedelta(days=60)).date())
+    recent_from = str((pd.Timestamp(games.date.max()) - pd.Timedelta(days=RECENT_DAYS)).date())
     players = rosters[~rosters.role.str.contains(STAFF)]
     members = {key: list(group.player) for key, group in players.groupby(["root", "team"])}
     teams = {}
@@ -96,6 +97,7 @@ def create_app(predictor, analyst, games, rosters):
     app = FastAPI(title="MLBB Draft Predictor")
     options = {"teams": team_options(games, rosters), "heroes": hero_options(predictor.heroes, games),
                "until": games.date.max()}
+    stats = PickStats(games)
     teams, heroes = {t["team"] for t in options["teams"]}, set(predictor.heroes)
 
     @app.get("/")
@@ -105,6 +107,12 @@ def create_app(predictor, analyst, games, rosters):
     @app.get("/api/options")
     def get_options():
         return options
+
+    @app.get("/api/most-picked")
+    def most_picked(team: str = "", player: str = "", lane: Lane | None = None, recent: bool = True):
+        if not team and not player:
+            raise HTTPException(422, "Isi nama tim atau player")
+        return stats.top(team=team, player=player, lane=lane, recent=recent)
 
     @app.post("/api/predict")
     def predict(draft: Draft):
