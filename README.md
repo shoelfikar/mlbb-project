@@ -1,37 +1,37 @@
 # MLBB Draft Predictor
 
-Memprediksi hero yang akan di-pick dan di-ban di turnamen Mobile Legends: Bang Bang, untuk kedua tim, sebelum match maupun selama draft berjalan. Setelah draft selesai, kekuatan kedua draft dibandingkan.
+Predicts which heroes will be picked and banned in Mobile Legends: Bang Bang tournaments, for both teams, before the match and while the draft is running. Once the draft is complete, it compares the strength of both drafts.
 
-Prediksi dipelajari dari history draft turnamen: meta terbaru, kebiasaan player, tim, dan coach, serta hero yang sudah dipakai di seri yang sama.
+Predictions are learned from tournament draft history: the latest meta, the habits of players, teams, and coaches, and the heroes already used in the same series.
 
-![Papan draft NAVI melawan Bigetron: saran pick per role dan ban untuk kedua tim](docs/papan-draft.jpg)
+![Draft board for NAVI vs Bigetron, with pick suggestions per role and ban suggestions for both teams](docs/papan-draft.jpg)
 
-## Seberapa akurat
+## Accuracy
 
-Diuji pada 2.047 game sejak 1 Agustus 2026 yang tidak dipakai untuk melatih model evaluasi. "Baseline" adalah gabungan history player, tim, coach, dan meta tanpa machine learning.
+Tested on 2,047 games since August 1, 2026 that were not used to train the evaluation model. "Baseline" combines the history of players, teams, coaches, and the meta without machine learning.
 
-| Yang diukur | Baseline | Model |
+| Measured | Baseline | Model |
 |---|---|---|
-| Hero asli ada di 5 saran teratas, sebelum match | 64,6% | **66,3%** |
-| Hero asli ada di 5 saran teratas, setelah semua ban | 73,7% | **77,9%** |
-| Hero asli ada di 5 saran teratas, 3 pick per tim terlihat | 76,9% | **82,2%** |
-| Ban asli yang ada di 10 saran teratas, draft kosong | 2,66 dari 5 | **3,05 dari 5** |
+| Actual hero is in the top 5 suggestions, before the match | 64.6% | **66.3%** |
+| Actual hero is in the top 5 suggestions, after all bans | 73.7% | **77.9%** |
+| Actual hero is in the top 5 suggestions, 3 picks per team visible | 76.9% | **82.2%** |
+| Actual bans found in the top 10 suggestions, empty draft | 2.66 of 5 | **3.05 of 5** |
 
-Peluang menang diuji pada game yang sama:
+Win chances were tested on the same games:
 
-| Dasar tebakan | Pemenang tertebak benar |
+| Prediction based on | Winner guessed correctly |
 |---|---|
-| Kekuatan tim saja | 65,3% |
-| Draft saja | 55,2% |
-| Kekuatan tim + draft | **65,6%** |
+| Team strength only | 65.3% |
+| Draft only | 55.2% |
+| Team strength + draft | **65.6%** |
 
-Kekuatan tim jauh lebih menentukan daripada draft. Tambahan dari draft kecil, tetapi terbukti membuat persentasenya lebih tepat. Saat papan menulis 60-65%, tim itu menang 64% dari waktu.
+Team strength matters far more than the draft. The draft adds little, but it is proven to make the percentages more accurate. When the board says 60-65%, that team wins 64% of the time.
 
-Rinciannya, termasuk hasil per turnamen dan kalibrasi persentase, ada di [notebooks/evaluasi.ipynb](notebooks/evaluasi.ipynb).
+Details, including results per tournament and how well the percentages are calibrated, are in [notebooks/evaluasi.ipynb](notebooks/evaluasi.ipynb).
 
-## Menjalankan
+## Getting started
 
-Butuh [uv](https://docs.astral.sh/uv/); Python 3.12 dan library lainnya dipasang otomatis. Data dan model tidak disertakan di repo, jadi buat dulu di komputermu:
+You need [uv](https://docs.astral.sh/uv/); it installs Python 3.12 and the libraries for you. The data and model are not included in the repo, so build them on your computer first:
 
 ```bash
 git clone https://github.com/shoelfikar/mlbb-project.git
@@ -39,61 +39,63 @@ cd mlbb-project
 uv sync
 ```
 
-1. **Ambil data.** Liquipedia mewajibkan kontak di setiap request, jadi isi dengan URL atau emailmu. Pengambilan pertama perlu beberapa menit karena dibatasi 1 request per 2 detik.
+1. **Fetch the data.** Liquipedia requires a contact on every request, so fill in your own URL or email. The first run takes a few minutes because it is limited to 1 request per 2 seconds.
 
    ```bash
    LIQUIPEDIA_CONTACT="https://github.com/username/repo" uv run python -m mlbb.fetch
    ```
 
-2. **Susun tabel game dan roster.**
+2. **Build the game and roster tables.**
 
    ```bash
    uv run python -m mlbb.parse
    ```
 
-3. **Latih model** (sekitar 1 menit di MacBook Apple Silicon).
+3. **Train the model** (about 1 minute on an Apple Silicon MacBook).
 
    ```bash
    uv run python -m mlbb.train
    ```
 
-4. **Buka papan draft** di http://127.0.0.1:8000.
+4. **Open the draft board** at http://127.0.0.1:8000.
 
    ```bash
    uv run python -m mlbb.app
    ```
 
-Meta berubah cepat, jadi ulangi langkah 1 sampai 3, lalu jalankan ulang papan draft, sebelum match penting. Turnamen yang sudah selesai tidak diunduh ulang.
+The meta changes quickly, so repeat steps 1 to 3 and restart the draft board before an important match. Finished tournaments are not downloaded again.
 
-## Papan draft
+## Draft board
 
-1. **Pilih dua tim.** Lineup terisi dari game terakhir mereka; ganti player jika cadangan turun.
-2. **Masukkan ban dan pick** dengan mengklik saran, atau ketik nama hero lalu Enter. Urutan giliran hanya petunjuk, slot mana pun boleh diisi kapan saja.
-3. **Baca analisanya.** Setelah 10 pick masuk, perbandingan kedua draft muncul di bawah papan.
-4. **Pilih pemenangnya** untuk lanjut ke game berikutnya. Hero yang sudah dipakai di seri itu ikut memengaruhi saran.
+The board and the command line messages are in Indonesian. The labels you need are translated below.
 
-Role pick ditebak dari kebiasaan hero. Jika salah, klik slotnya lalu pilih "Pindah ke". Ctrl+Z atau Cmd+Z membatalkan langkah terakhir. Draft tersimpan di browser, jadi aman jika halaman dimuat ulang.
+1. **Choose two teams.** The lineups come from their last game; change a player if a substitute is playing.
+2. **Enter bans and picks** by clicking a suggestion, or type a hero name and press Enter. The turn order is only a hint; you can fill any slot at any time.
+3. **Read the analysis.** After 10 picks, a comparison of both drafts appears below the board.
+4. **Choose the winner** (the "menang" buttons) to move on to the next game. Heroes already used in the series affect the suggestions.
 
-### Hero andalan player dan tim
+The role of a pick is guessed from how the hero is usually played. If it is wrong, click the slot and choose "Pindah ke" (move to). Ctrl+Z or Cmd+Z undoes the last step. The draft is saved in your browser, so reloading the page is safe.
 
-![Hero andalan tim: jumlah game, kemenangan, dan hero yang sudah tidak tersedia](docs/hero-andalan.jpg)
+### Most picked heroes
 
-Tombol "Hero andalan" di bawah nama tim, atau ikon di samping nama player, membuka 10 hero yang paling sering dipakai. Hero yang sudah di-ban atau di-pick di draft berjalan dicoret.
+![Most picked heroes of a team, with game counts, wins, and the heroes that are no longer available](docs/hero-andalan.jpg)
 
-- Pilih 60 hari terakhir atau semua game sejak 2025. Untuk tim, daftarnya bisa disaring per role.
-- Ini hitungan dari match, bukan prediksi. Untuk player, game di tim lamanya ikut dihitung.
-- Di bawah 5 game, kemenangan ditulis sebagai jumlah ("2 dari 3"), karena persentasenya menyesatkan.
+The "Hero andalan" (most picked heroes) button below a team name, or the icon next to a player name, opens the 10 heroes they use most. Heroes already banned or picked in the current draft are crossed out.
 
-### Membaca analisa draft
+- Choose the last 60 days ("60 hari terakhir") or all games since 2025 ("Sejak 2025"). For a team, you can filter the list by role.
+- These are counts from matches, not predictions. For a player, games with former teams are included.
+- Under 5 games, wins are shown as a count ("2 dari 3" means 2 of 3), because a percentage would be misleading.
 
-![Analisa draft: kesimpulan, persentase dari hasil match, dan rubrik](docs/analisa-draft.jpg)
+### Reading the draft analysis
 
-- **Menang** menggabungkan kekuatan tim, side, dan draft. **Draft saja** menganggap kedua tim sama kuat, jadi biasanya dekat 50%.
-- **Bukti lemah** berarti aspek itu dihitung dari hasil match, tetapi belum terbukti membantu menebak pemenang. Aspek itu tidak ikut menentukan kesimpulan.
-- **Rubrik** (objective, teamfight, pick-off, frontline, damage) berasal dari role dan specialty hero di Liquipedia, bukan dari hasil match, dan tidak memengaruhi persentase.
-- Match lama sudah ikut dilatih, jadi analisanya terlihat lebih tepat daripada untuk match baru.
+![Draft analysis with the verdict, percentages from match results, and the rubric](docs/analisa-draft.jpg)
 
-## Contoh pemakaian dari Python
+- **Menang** (win) combines team strength, side, and draft. **Draft saja** (draft only) treats both teams as equally strong, so it is usually close to 50%.
+- **Bukti lemah** (weak evidence) marks aspects that are calculated from match results but not proven to help predict the winner. They do not affect the verdict.
+- **Rubrik** (rubric: objective, teamfight, pick-off, frontline, damage) comes from hero roles and specialties on Liquipedia, not from match results. It does not affect the percentages.
+- Past matches were part of the training data, so their analysis looks more accurate than it will be for new matches.
+
+## Using it from Python
 
 ```python
 from mlbb.predict import Predictor
@@ -120,7 +122,7 @@ for lane, heroes in result["picks"].items():
 print("ban", [f"{hero} {p:.0%}" for hero, p in list(result["bans"].items())[:3]])
 ```
 
-Hasilnya, dengan data sampai 20 Desember 2026:
+Output, with data up to December 20, 2026:
 
 ```
 exp ['Uranus 31%', 'Lukas 14%', 'Alice 9%']
@@ -130,46 +132,46 @@ roam ['Belerick 31%', 'Carmilla 21%', 'Masha 11%']
 ban ['Aulus 10%', 'Valir 9%', 'Esmeralda 9%']
 ```
 
-- Player ditulis urut EXP, Jungle, Mid, Gold, Roam. Nama tim, player, dan coach mengikuti ejaan di `data/rosters.csv`.
-- Untuk prediksi sebelum match, kosongkan `picks` dan `bans`.
-- Untuk game kedua dan seterusnya, isi `previous` dengan game sebelumnya di seri itu. Ini sinyal terkuat untuk pick.
+- List players in this order: EXP, Jungle, Mid, Gold, Roam. Team, player, and coach names follow the spelling in `data/rosters.csv`.
+- For a prediction before the match, leave out `picks` and `bans`.
+- From the second game on, set `previous` to the earlier games in the series. This is the strongest signal for picks.
 
-## Cara kerja
+## How it works
 
 ```
 Liquipedia API -> fetch -> parse -> features -> model -> predict -> app
 ```
 
-| Modul | Tugas |
+| Module | Purpose |
 |---|---|
-| [`fetch.py`](mlbb/fetch.py) | Mengambil halaman turnamen S-Tier dan A-Tier sejak 2025 |
-| [`parse.py`](mlbb/parse.py) | Mengubah wikitext menjadi tabel game, roster, dan atribut hero, serta membuang draft yang tidak bisa dipercaya |
-| [`features.py`](mlbb/features.py) | Menghitung history yang bobotnya mengecil seiring waktu, tanpa membocorkan hasil match |
-| [`model.py`](mlbb/model.py) | Menilai ulang kandidat baseline dengan gradient boosting |
-| [`train.py`](mlbb/train.py) | Evaluasi dan pelatihan model akhir |
-| [`predict.py`](mlbb/predict.py) | Mengubah kondisi draft menjadi persentase |
-| [`analysis.py`](mlbb/analysis.py) | Menghitung peluang menang, kekuatan draft, dan rubrik |
-| [`stats.py`](mlbb/stats.py) | Menghitung hero andalan player dan tim |
-| [`app.py`](mlbb/app.py) | Papan draft di browser, hanya untuk komputer sendiri |
+| [`fetch.py`](mlbb/fetch.py) | Downloads S-Tier and A-Tier tournament pages since 2025 |
+| [`parse.py`](mlbb/parse.py) | Turns wikitext into tables of games, rosters, and hero attributes, and drops drafts that cannot be trusted |
+| [`features.py`](mlbb/features.py) | Computes history that fades over time, without leaking match results |
+| [`model.py`](mlbb/model.py) | Rescores the baseline's candidates with gradient boosting |
+| [`train.py`](mlbb/train.py) | Evaluates and trains the final model |
+| [`predict.py`](mlbb/predict.py) | Turns a draft state into percentages |
+| [`analysis.py`](mlbb/analysis.py) | Computes win chances, draft strength, and the rubric |
+| [`stats.py`](mlbb/stats.py) | Counts the most picked heroes of players and teams |
+| [`app.py`](mlbb/app.py) | Draft board in the browser, for your own computer only |
 
-Jalankan test dengan `uv run pytest`.
+Run the tests with `uv run pytest`.
 
-## Batasan
+## Limitations
 
-- **Urutan pick tidak diketahui.** Liquipedia mencatat pick per role, bukan per giliran, sehingga first pick tidak bisa diprediksi.
-- **Lineup diturunkan dari roster** dan catatan pergantian pemain, karena player per game tidak dicatat. Sebagian bisa keliru.
-- **Saran hero adalah kebiasaan, bukan pilihan terbaik.** Persentasenya menunjukkan seberapa mungkin hero dipilih, bukan seberapa bagus hero itu.
+- **Pick order is unknown.** Liquipedia records picks by role, not by turn, so first picks cannot be predicted.
+- **Lineups are derived from rosters** and recorded substitutions, because the players of each game are not listed. Some may be wrong.
+- **Suggested heroes are habits, not the best choices.** The percentage shows how likely a hero is to be picked, not how good it is.
 
-## Lisensi
+## License
 
 Copyright (C) 2026 sulfikardi
 
-Kode di repo ini berlisensi [GNU General Public License versi 3](LICENSE). Kamu boleh memakai, mengubah, dan menyebarkannya, tetapi versi yang kamu sebarkan wajib menyertakan kode sumbernya dengan lisensi yang sama. Program ini diberikan tanpa jaminan apa pun.
+The code in this repo is licensed under the [GNU General Public License version 3](LICENSE). You may use, modify, and share it, but any version you distribute must include its source code under the same license. The program comes with no warranty of any kind.
 
-Lisensi ini tidak mencakup data Liquipedia, yang punya lisensi sendiri.
+This license does not cover the Liquipedia data, which has its own license.
 
-## Sumber data
+## Data source
 
-Data turnamen berasal dari [Liquipedia Mobile Legends](https://liquipedia.net/mobilelegends/Main_Page) dengan lisensi [CC-BY-SA 3.0](https://creativecommons.org/licenses/by-sa/3.0/). Patuhi [ketentuan API mereka](https://liquipedia.net/api-terms-of-use) saat menjalankan `fetch`; pemakaian MediaWiki API di luar keperluan editing tidak didukung resmi, dan aksesnya bisa dibatasi.
+Tournament data comes from [Liquipedia Mobile Legends](https://liquipedia.net/mobilelegends/Main_Page) under the [CC-BY-SA 3.0](https://creativecommons.org/licenses/by-sa/3.0/) license. Follow [their API terms](https://liquipedia.net/api-terms-of-use) when running `fetch`; using the MediaWiki API for anything other than editing is not officially supported, and access may be limited.
 
-Project ini tidak berafiliasi dengan Moonton maupun Liquipedia.
+This project is not affiliated with Moonton or Liquipedia.

@@ -1,4 +1,4 @@
-"""Ubah kondisi draft menjadi persentase pick per role dan ban untuk kedua tim."""
+"""Turn a draft state into pick percentages per role and ban percentages for both teams."""
 
 from datetime import date
 
@@ -22,7 +22,7 @@ class Predictor:
                 history.add(game)
 
     def side(self, team, coach, players, blue, picks=None, bans=(), previous=()):
-        """`picks` lane -> hero; `previous` berisi (lima pick urut lane, ban, menang) per game di seri ini."""
+        """`picks` is lane -> hero; `previous` holds (five picks in lane order, bans, won) per game in this series."""
         index = self.histories[0].index
         return Side(team, coach, list(players), blue,
                     {LANES.index(lane): index[hero] for lane, hero in (picks or {}).items()},
@@ -30,7 +30,7 @@ class Predictor:
                     [([index[h] for h in p], [index[h] for h in b], won) for p, b, won in previous])
 
     def predict(self, me, foe, day=None):
-        """Peluang untuk tim `me`: {"picks": {lane: {hero: p}}, "bans": {hero: p}}, urut dari yang tertinggi."""
+        """Probabilities for team `me`: {"picks": {lane: {hero: p}}, "bans": {hero: p}}, highest first."""
         draft = DraftFeatures(*self.histories, day or date.today().isoformat(), me, foe)
         out = {"picks": {}, "bans": {}}
         if draft.open_lanes:
@@ -46,7 +46,7 @@ class Predictor:
             x, base = draft.ban()
             candidates = model.top_candidates(base, model.BAN_CANDIDATES)
             raw = model.score(self.bundle["ban"], x[candidates][None])
-            # Hero terpakai bisa ikut jadi kandidat jika hero yang tersedia sedikit.
+            # Used heroes can end up as candidates when few heroes are available.
             raw[0, draft.used[candidates]] = 0
             p = base * 0
             p[candidates] = model.share_out(raw, left)[0]

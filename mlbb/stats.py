@@ -1,4 +1,4 @@
-"""Hero yang paling sering dipakai player atau tim. Ini hitungan dari match, bukan prediksi."""
+"""Most picked heroes of a player or team. These are counts from matches, not predictions."""
 
 import pandas as pd
 
@@ -9,7 +9,7 @@ RECENT_DAYS = 60
 
 class PickStats:
     def __init__(self, games):
-        """Satu baris per pick."""
+        """One row per pick."""
         self.picks = pd.concat([
             pd.DataFrame({"game": games.index, "date": games.date, "team": games[f"team{t}"], "lane": lane,
                           "player": games[f"t{t}_{lane}_player"], "hero": games[f"t{t}_{lane}"], "won": games.winner == t})
@@ -17,11 +17,11 @@ class PickStats:
         self.recent_from = str((pd.Timestamp(games.date.max()) - pd.Timedelta(days=RECENT_DAYS)).date())
 
     def top(self, *, team=None, player=None, lane=None, recent=True, n=10):
-        """Hero teratas untuk satu tim (boleh per role) atau satu player (di semua timnya)."""
+        """Top heroes of one team (optionally per role) or one player (across all their teams)."""
         rows = self.picks[self.picks.player == player] if player else self.picks[self.picks.team == team]
         if recent:
             rows = rows[rows.date >= self.recent_from]
-        # Penyebut persentase adalah semua game tim, bukan jumlah pick.
+        # Percentages are out of all games of the team or player, not the number of picks.
         total = int(rows.game.nunique())
         if lane:
             rows = rows[rows.lane == lane]

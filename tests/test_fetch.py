@@ -12,7 +12,7 @@ def pages(tmp_path, monkeypatch):
     def add(title, text):
         fetch.page_path(title).write_text(text, encoding="utf-8")
 
-    add("MPL/X", "")  # halaman seri, bukan turnamen
+    add("MPL/X", "")  # a series page, not a tournament
     add("MPL/X/Season 1", INFOBOX % ("Season 1", "2025-06-01"))
     add("MPL/X/Season 1/Playoffs", "{{Map}}")
     add("MPL/X/Season 1/Qualifier", INFOBOX % ("Qualifier", ""))

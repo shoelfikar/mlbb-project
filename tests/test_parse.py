@@ -106,7 +106,7 @@ def test_lineup_before_and_after_a_takeover(page, date, exp):
     match = MATCH.replace("rrq hoshi", "Cyberhero").replace("March 7, 2025", date)
     (row,) = parse_matches(parse_wiki(match), HeroNames(HEROES), parse_rosters(parse_wiki(TAKEOVER_ROSTER)), page, Counter())
     assert (row["team2"], row["t2_exp_player"]) == ("cyberhero", exp)
-    # Player yang tertulis di dua role hanya dihitung sekali.
+    # A player listed in two roles is only counted once.
     assert (row["t2_jungle_player"], row["t2_mid_player"]) == (("dobel", "") if exp == "baru" else ("", ""))
 
 

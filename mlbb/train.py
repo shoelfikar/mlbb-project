@@ -1,4 +1,4 @@
-"""Latih baseline dan model pick/ban, evaluasi menurut waktu, lalu simpan model akhir."""
+"""Train the baselines and the pick/ban models, evaluate them over time, then save the final model."""
 
 import json
 from concurrent.futures import ProcessPoolExecutor
@@ -14,13 +14,13 @@ from mlbb.heroes import LANES
 from mlbb.model import MODEL
 from mlbb.parse import GAMES
 
-# Validasi memilih parameter; data uji (musim terbaru) hanya untuk angka akhir.
-# Game sebelum TRAIN_FROM hanya mengisi history, karena saat itu history masih terlalu tipis.
+# Validation chooses the parameters; the test data (latest season) is only for the final numbers.
+# Games before TRAIN_FROM only fill the history, which is still too thin at that point.
 TRAIN_FROM = "2025-05-01"
 VALID_FROM = "2026-03-01"
 TEST_FROM = "2026-08-01"
 END = "9999"
-BASELINE_HALF_LIVES = (10, 60)  # half-life baseline terbaik; angka kedua tidak dipakai baseline
+BASELINE_HALF_LIVES = (10, 60)  # best baseline half-life; the baseline does not use the second number
 
 HALF_LIVES = [5, 10, 15, 30, 60]
 STRENGTHS = [1, 3, 10, 30, 100, 300]
@@ -41,7 +41,7 @@ def load():
 
 
 def collect(games, heroes, half_life):
-    """Hitungan history dan jawaban asli untuk tiap tim di periode validasi dan uji."""
+    """History counts and actual answers for each team in the validation and test periods."""
     history = History(heroes, half_life)
     out = {k: [] for k in ("picks", "bans", "ban_games", "y", "banned", "row")}
     for game in walk(games, history):
@@ -80,13 +80,13 @@ def ban_loss(p, y):
 
 
 def hits(p, y, k):
-    """Apakah jawaban asli termasuk k saran teratas."""
+    """Whether the actual answer is among the top k suggestions."""
     top = np.argpartition(-p, k, axis=-1)[..., :k]
     return (top == y[..., None]).any(-1)
 
 
 def tune(levels, loss):
-    """Cari kekuatan penarikan tiap level satu per satu, dua putaran."""
+    """Search the shrinkage strength of each level one at a time, in two rounds."""
     strengths = dict.fromkeys(levels, 10)
     for _ in range(2):
         for level in levels:
@@ -95,7 +95,7 @@ def tune(levels, loss):
 
 
 def fit_baselines(collected):
-    """Pilih half-life dan kekuatan penarikan terbaik di data validasi untuk tiap baseline."""
+    """Choose the best half-life and shrinkage strength on the validation data for each baseline."""
     picks, bans = {}, {}
     for half_life, data in collected.items():
         valid = subset(data, ~data["test"])
@@ -113,7 +113,7 @@ def fit_baselines(collected):
 
 
 def predict_test(collected, picks, bans):
-    """Prediksi tiap baseline di data uji: nama -> (peluang, data)."""
+    """Predictions of each baseline on the test data: name -> (probabilities, data)."""
     pick_out, ban_out = {}, {}
     for name, (half_life, strengths, _) in picks.items():
         data = subset(collected[half_life], collected[half_life]["test"])
@@ -150,7 +150,7 @@ def ban_table(ban_out, rows=lambda row: slice(None)):
 
 
 def calibration(p, y, edges=(0, 0.02, 0.05, 0.1, 0.2, 0.3, 0.5, 1)):
-    """Bandingkan peluang yang ditulis dengan seberapa sering benar terjadi."""
+    """Compare the stated probability with how often it actually happens."""
     frame = pd.DataFrame({"prediksi": p.ravel(), "terjadi": y.ravel()})
     groups = frame.groupby(pd.cut(frame.prediksi, edges, include_lowest=True), observed=True)
     return groups.agg(jumlah=("terjadi", "size"), prediksi=("prediksi", "mean"), terjadi=("terjadi", "mean")).round(3)
@@ -174,7 +174,7 @@ def _build(job):
 
 
 def build_all(games, heroes, jobs):
-    """Bangun beberapa tabel sekaligus, satu proses per tabel."""
+    """Build several tables at once, one process per table."""
     with ProcessPoolExecutor(min(len(jobs), 4)) as pool:
         return list(pool.map(_build, [(games, heroes, job) for job in jobs]))
 
@@ -187,7 +187,7 @@ def evaluation_tables(games, heroes):
 
 
 def model_results(tables):
-    """Skor baseline terbaik Fase 2 dan model pada kondisi draft yang sama persis, plus peluang dari model."""
+    """Scores of the best Phase 2 baseline and the model on the exact same draft states, plus the model's probabilities."""
     (train_pick, train_ban), (pick, ban), (base_pick, base_ban) = tables
     pick_p = model.pick_shares(model.score(model.fit_pick(train_pick), pick["x"]), pick["base"])
     ban_p = model.ban_shares(model.score(model.fit_ban(train_ban), ban["x"]), ban["base"], ban["left"])
@@ -211,12 +211,12 @@ def model_table(pick, ban, scores, by="stage"):
 
 
 def signal_table(tables):
-    """Seberapa turun hasil pick jika satu sinyal dibuang dan model dilatih ulang."""
+    """How much pick results drop when one signal is removed and the model is retrained."""
     (train, _), (test, _), _ = tables
-    # Separuh data latih cukup untuk membandingkan antar varian.
+    # Half of the training data is enough to compare variants.
     train = {k: train[k][::2] for k in ("x", "y")}
     out = []
-    # p_gabungan sudah mencampur player, tim, dan coach, jadi dibuang di semua varian.
+    # p_gabungan (blended) already mixes player, team, and coach, so it is removed in every variant.
     for name, dropped in {"semua sinyal": [], **SIGNALS}.items():
         keep = [i for i, f in enumerate(PICK_FEATURES) if f not in ("p_gabungan", *dropped)]
         fitted = model.fit({"x": train["x"][..., keep], "y": train["y"]}, max_iter=150, max_leaf_nodes=31)
@@ -228,8 +228,8 @@ def signal_table(tables):
 
 
 def save_final(games, heroes):
-    """Model yang dipakai aplikasi: dilatih ulang dengan semua game, termasuk periode uji."""
-    # Dibagi dua periode agar bisa dibangun paralel; history tetap dihitung dari awal di tiap proses.
+    """The model used by the app: retrained on all games, including the test period."""
+    # Split into two periods so they can be built in parallel; each process still computes the history from the start.
     parts = build_all(games, heroes, [
         {"since": TRAIN_FROM, "until": VALID_FROM, "stages": 2, "seed": 1},
         {"since": VALID_FROM, "until": END, "stages": 2, "seed": 2}])

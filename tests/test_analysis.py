@@ -10,14 +10,14 @@ from mlbb.heroes import LANES
 def make_info():
     kinds = [("tank", "crowd control|initiator", 0, 3), ("marksman", "push|damage", 5, 0),
              ("assassin", "burst|chase", 4, 0), ("mage", "poke", 0, 4), ("fighter", "", 0, 0)]
-    # Hero terakhir sengaja tidak punya halaman atribut.
+    # The last hero deliberately has no attribute page.
     return pd.DataFrame([{"hero": hero, "roles": kinds[i % 5][0], "specialties": kinds[i % 5][1],
                           "hp": str(2000 + i), "physical": kinds[i % 5][2], "magic": kinds[i % 5][3]}
                          for i, hero in enumerate(HEROES[:-1])])
 
 
 def strong_hero_games():
-    """Draft acak 5 bulan; tim dengan H00 selalu menang, dan tim "a" biasanya menang."""
+    """Five months of random drafts; the team with H00 always wins, and team "a" usually wins."""
     rng = np.random.default_rng(0)
     games = pd.concat([make_games()] * 5, ignore_index=True)
     games["date"] = pd.date_range("2026-01-01", periods=len(games) // 2).repeat(2).strftime("%Y-%m-%d")
@@ -94,7 +94,7 @@ def test_forward_uses_only_earlier_months(games):
     before, after = (Matches(g, HEROES) for g in (games, changed))
     p, q = (forward(m, m.plain()[:, 1:]) for m in (before, after))
     assert np.allclose(p, q, equal_nan=True) and not np.isnan(p[-1])
-    first = np.flatnonzero(before.month == cut)[:2]  # rating hanya memakai hari-hari sebelumnya
+    first = np.flatnonzero(before.month == cut)[:2]  # the rating only uses earlier days
     assert np.array_equal(before.gap[first], after.gap[first])
 
 

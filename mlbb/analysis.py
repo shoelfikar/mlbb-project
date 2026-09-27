@@ -1,7 +1,7 @@
-"""Analisa draft: peluang menang, keunggulan draft, dan rincian per aspek.
+"""Draft analysis: win chance, draft advantage, and a breakdown per aspect.
 
-Persentase hanya berasal dari hasil match. Rubrik (role dan specialty hero) hanya memberi label
-"kuat/sedang/lemah" dan tidak pernah memengaruhi persentase.
+Percentages come only from match results. The rubric (hero roles and specialties) only gives the
+labels "kuat/sedang/lemah" (strong/medium/weak) and never affects a percentage.
 """
 
 from collections import Counter, defaultdict
@@ -12,20 +12,20 @@ from sklearn.linear_model import LogisticRegression
 
 from mlbb.heroes import LANES
 
-# Semua angka di bawah dipilih pada data validasi (Maret-Juli 2026).
+# All numbers below were chosen on the validation data (March-July 2026).
 ELO_K = 48
-HALF_LIFE = 180  # hari
-# Skala kecil = bobot hero ditahan kuat ke nol. Pada 0,1 persentase draft terkalibrasi tanpa koreksi.
+HALF_LIFE = 180  # days
+# A small scale holds hero weights close to zero. At 0.1 the draft percentages are calibrated without a correction.
 HERO_SCALE = 0.1
 TIMING_SCALE = 0.05
 PAIR_STRENGTH = 20
-FORWARD_FROM = "2025-07"  # sebelum ini data latih terlalu sedikit
+FORWARD_FROM = "2025-07"  # there is too little training data before this
 
-EARLY, LATE = 13, 18  # menit
-# Batas |nilai draft| / ketidakpastiannya.
+EARLY, LATE = 13, 18  # minutes
+# Thresholds for |draft value| / its uncertainty.
 SLIGHT, CLEAR = 0.5, 1.0
 
-# aspek -> {role, specialty, atau "hp tinggi": skor}
+# aspect -> {role, specialty, or "hp tinggi" (high hp): score}
 RUBRIC = {
     "objective": {"push": 2, "damage": 1, "finisher": 1, "marksman": 1},
     "teamfight": {"crowd control": 2, "initiator": 2, "control": 1, "guard": 1, "support": 1},
@@ -41,7 +41,7 @@ def sigmoid(x):
 # ---------- data ----------
 
 def rating_gaps(games):
-    """Selisih rating Elo (tim 1 - tim 2) sebelum hari match, dan rating akhir tiap tim."""
+    """Elo rating gap (team 1 - team 2) before the match day, and the final rating of each team."""
     ratings, gaps = defaultdict(float), np.zeros(len(games))
     team1, team2, won = games.team1.to_numpy(), games.team2.to_numpy(), (games.winner == 1).to_numpy()
     for rows in games.groupby("date", sort=True).indices.values():
@@ -57,7 +57,7 @@ def rating_gaps(games):
 
 
 class Matches:
-    """Semua game sebagai array; tanda positif selalu berarti menguntungkan tim 1."""
+    """All games as arrays; a positive sign always favors team 1."""
 
     def __init__(self, games, heroes):
         self.games = games = games.reset_index(drop=True)
@@ -78,7 +78,7 @@ class Matches:
         return np.column_stack([self.gap, self.blue, HERO_SCALE * self.hero])
 
     def timed(self, hero_timing=True):
-        """Efek tim, side, dan hero yang boleh berubah menurut durasi game."""
+        """Team, side, and hero effects that may change with game length."""
         z = late_scale(self.minutes)[:, None]
         columns = [self.plain(), self.gap[:, None] * z, self.blue[:, None] * z]
         return np.hstack(columns + [TIMING_SCALE * self.hero * z] * hero_timing)
@@ -89,7 +89,7 @@ def late_scale(minutes):
 
 
 def fit(x, won, age):
-    """Regresi logistik tanpa intercept, jadi menukar kedua tim selalu membalik hasilnya."""
+    """Logistic regression without an intercept, so swapping the teams always mirrors the result."""
     weight = 0.5 ** (age / HALF_LIFE)
     coef = LogisticRegression(fit_intercept=False, max_iter=500).fit(x, won, sample_weight=weight).coef_[0]
     p = sigmoid(x @ coef)
@@ -102,7 +102,7 @@ def age_of(days, now):
 
 
 def forward(matches, x, only=slice(None)):
-    """Peluang tim 1 menang; tiap bulan diprediksi oleh model dari bulan-bulan sebelumnya."""
+    """Chance that team 1 wins; each month is predicted by a model trained on the months before it."""
     p = np.full(len(x), np.nan)
     for month in np.unique(matches.month):
         train, test = matches.month < month, matches.month == month
@@ -113,7 +113,7 @@ def forward(matches, x, only=slice(None)):
 
 
 def pair_records(picks, residual, size):
-    """Jumlah (hasil - perkiraan) dan jumlah game untuk pasangan setim dan pasangan lawan."""
+    """Sum of (result - expected) and number of games for teammate pairs and opposing pairs."""
     known = ~np.isnan(residual)
     a, b, r = picks[0][known], picks[1][known], residual[known]
     total, count = np.zeros((2, size, size)), np.zeros((2, size, size))
@@ -126,10 +126,10 @@ def pair_records(picks, residual, size):
     return total / (count + PAIR_STRENGTH)
 
 
-# ---------- rubrik ----------
+# ---------- rubric ----------
 
 def rubric_scores(info, heroes):
-    """(aspek, hero) skor rubrik, dan porsi damage magic per hero."""
+    """(aspect, hero) rubric scores, and the share of magic damage per hero."""
     rows = {row["hero"]: row for row in info.to_dict("records")}
     high = pd.to_numeric(info.hp, errors="coerce").quantile(0.75)
     scores, magic = np.zeros((len(RUBRIC), len(heroes))), np.full(len(heroes), np.nan)
@@ -146,7 +146,7 @@ def rubric_scores(info, heroes):
     return scores, magic
 
 
-# ---------- analisa satu draft ----------
+# ---------- analysis of one draft ----------
 
 class Analyst:
     def __init__(self, games, info, heroes):
@@ -178,7 +178,7 @@ class Analyst:
         self.usual = np.sort(np.hstack([self.rubric[:, p].sum(-1) for p in matches.picks]), axis=1)
 
     def analyze(self, blue, red):
-        """`blue` dan `red`: (tim, player urut lane, {lane: hero}). Persentase selalu untuk tim biru."""
+        """`blue` and `red`: (team, players in lane order, {lane: hero}). Percentages are always for the blue team."""
         picks = [[self.index[side[2][lane]] for lane in LANES if lane in side[2]] for side in (blue, red)]
         sign = np.zeros(len(self.heroes))
         sign[picks[0]], sign[picks[1]] = 1, -1
@@ -195,13 +195,13 @@ class Analyst:
 
         certainty = abs(draft) / np.sqrt(sign @ self.hero_covariance @ sign)
         out["verdict"] = "seimbang" if certainty < SLIGHT else "sedikit" if certainty < CLEAR else "jelas"
-        # Di sekitar 50%, satu satuan bobot setara 25 poin persentase.
+        # Around 50%, one unit of weight equals 25 percentage points.
         effect = sorted(((float(25 * self.hero_weight[h]), t, self.heroes[h]) for t in (0, 1) for h in picks[t]),
                         key=lambda item: -abs(item[0]))
         out["key"] = [{"hero": hero, "team": t, "points": round(points, 1)} for points, t, hero in effect[:3]]
         out["phases"] = {name: float(sigmoid(sign @ weight)) for name, weight in self.phase_weight.items()}
 
-        # Dalam simpangan baku antar draft turnamen; positif berarti biru lebih baik.
+        # In standard deviations across tournament drafts; positive means blue is better.
         out["synergy"], out["counter"] = (round(float(score / spread), 2) for score, spread in
                                           zip(self._pair_scores(*picks), self.pair_spread))
         out["experience"] = [
@@ -216,16 +216,16 @@ class Analyst:
         return together[np.ix_(a, a)].sum() - together[np.ix_(b, b)].sum(), versus[np.ix_(a, b)].sum()
 
     def _level(self, aspect, team):
-        """Posisi skor dibanding semua draft turnamen; nilai yang sama dihitung setengah."""
+        """Rank of a score among all tournament drafts; ties count as half."""
         usual, score = self.usual[aspect], self.rubric[aspect, team].sum()
         rank = (np.searchsorted(usual, score) + np.searchsorted(usual, score, "right")) / 2 / len(usual)
         return {"rank": round(float(rank), 2), "level": "kuat" if rank >= 2 / 3 else "lemah" if rank <= 1 / 3 else "sedang"}
 
 
-# ---------- evaluasi ----------
+# ---------- evaluation ----------
 
 def past_experience(matches):
-    """Selisih pengalaman dan win rate player dengan hero-nya, hanya dari hari-hari sebelumnya."""
+    """Gap in player experience and win rate with their heroes, using earlier days only."""
     games, out = matches.games, np.zeros((len(matches.won), 2))
     lineups = [games[[f"t{t}_{lane}_player" for lane in LANES]].to_numpy() for t in (1, 2)]
     played, wins = Counter(), Counter()
@@ -242,7 +242,7 @@ def past_experience(matches):
 
 
 def past_pairs(matches, residual):
-    """Selisih sinergi dan counter tiap game, dari pasangan di bulan-bulan sebelumnya."""
+    """Synergy and counter gap of each game, from pairs seen in earlier months."""
     out = np.zeros((len(matches.won), 2))
     a, b = matches.picks
     for month in np.unique(matches.month):
@@ -254,7 +254,7 @@ def past_pairs(matches, residual):
 
 
 def compare(matches, p, base, rows):
-    """Akurasi, log loss, dan selisih log loss terhadap `base` dengan rentang 95% per seri."""
+    """Accuracy, log loss, and log loss difference from `base` with a 95% interval per series."""
     loss = lambda q: -np.log(np.where(matches.won, q, 1 - q))
     row = {"game": int(rows.sum()), "akurasi": ((p > 0.5) == matches.won)[rows].mean(), "log loss": loss(p)[rows].mean()}
     series = (matches.games.page + "#" + matches.games.match.astype(str))[rows]
@@ -266,7 +266,7 @@ def compare(matches, p, base, rows):
 
 
 def evaluate(games, info, heroes, since):
-    """Tiap sinyal melawan pembandingnya pada game sejak `since`, dan peluang untuk kalibrasi."""
+    """Each signal against its comparator on games since `since`, plus the probabilities for calibration."""
     m = Matches(games, heroes)
     test = (m.games.date >= since).to_numpy()
     coin, plain = np.full(len(m.won), 0.5), m.plain()
@@ -292,7 +292,7 @@ def evaluate(games, info, heroes, since):
 
 
 def reliability(won, p, edges=(0.5, 0.55, 0.6, 0.65, 0.7, 0.8, 1)):
-    """Seberapa sering tim yang diunggulkan menang, per kelompok persentase."""
+    """How often the favored team wins, per percentage group."""
     favored = pd.DataFrame({"prediksi": np.maximum(p, 1 - p), "terjadi": (p > 0.5) == won})
     groups = favored.groupby(pd.cut(favored.prediksi, edges, include_lowest=True), observed=True)
     return groups.agg(game=("terjadi", "size"), prediksi=("prediksi", "mean"), terjadi=("terjadi", "mean")).round(3)
