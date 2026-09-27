@@ -30,7 +30,7 @@ button:disabled { cursor: not-allowed; }
 h1, h2, p { margin: 0; }
 .sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
 
-/* Papan: biru di kiri, merah di kanan, lane di tengah. Bar saran tumbuh dari tengah ke luar. */
+/* Board: blue on the left, red on the right, lanes in the middle. Suggestion bars grow outward from the middle. */
 .board { container-type: inline-size; display: grid; grid-template-columns: minmax(0, 1fr) 76px minmax(0, 1fr); grid-auto-flow: dense; align-content: start; flex: 1;
   background: linear-gradient(90deg, var(--blue-field) 50%, var(--red-field) 50%); }
 .spine { grid-column: 2; display: grid; place-content: center; text-align: center; background: #fff; font-weight: 600;
@@ -75,7 +75,7 @@ h1, h2, p { margin: 0; }
 .tips { display: grid; align-content: start; min-height: calc(5 * var(--row)); margin: 0; padding: 0; list-style: none;
   transition: opacity .15s; }
 .bans .tips { grid-template: repeat(5, var(--row)) / 1fr 1fr; grid-auto-flow: column; column-gap: 8px; }
-/* Kolom pertama selalu yang terdekat dengan tengah. */
+/* The first column is always the one closest to the middle. */
 .blue.bans .tips { direction: rtl; }
 .blue.bans .tips li { direction: ltr; }
 .stale .tips { opacity: .45; }
@@ -90,7 +90,7 @@ h1, h2, p { margin: 0; }
 .tip:hover { background: #ffffffb0; }
 .tip:first-child { font-weight: 600; }
 
-/* Pick yang sudah masuk menjadi blok warna penuh. */
+/* Entered picks become solid color blocks. */
 .picked { display: grid; align-items: center; min-height: calc(5 * var(--row)); padding: 0 14px; border-radius: 6px;
   background: var(--side); color: #fff; font: 600 34px/1.05 var(--condensed); }
 .blue .picked { text-align: right; }
@@ -98,7 +98,7 @@ h1, h2, p { margin: 0; }
 .blue .picked.new { --from: inset(0 0 0 100% round 6px); }
 .red .picked.new { --from: inset(0 100% 0 0 round 6px); }
 @keyframes lock { from { clip-path: var(--from); } to { clip-path: inset(0 round 6px); } }
-/* Setelah 10 pick masuk, baris lane memendek supaya analisa langsung terlihat. */
+/* After 10 picks, lane rows shrink so the analysis is visible right away. */
 .done .picked { min-height: 52px; font-size: 26px; }
 .done .own { grid-template-columns: 1fr; gap: 0; }
 .done .lane .slot { min-height: 26px; padding-block: 0; }
@@ -118,7 +118,7 @@ h1, h2, p { margin: 0; }
 
 .hint { grid-column: 1 / -1; padding: 28px 24px; background: #fff; text-align: center; }
 
-/* Kolam hero */
+/* Hero pool */
 .pool { position: sticky; top: 0; display: flex; flex-direction: column; gap: 12px; height: 100vh; padding: 14px;
   background: var(--pool); color: #fff; }
 .now h2 { font: 600 22px/1.2 var(--condensed); }
@@ -148,7 +148,7 @@ h1, h2, p { margin: 0; }
 .error { padding: 8px 10px; border-radius: 6px; background: #ffe1de; color: #7c141b; font-size: 13px; }
 .error:empty { display: none; }
 
-/* Hero andalan */
+/* Most picked heroes */
 .more { flex: none; padding: 2px 8px; border: 1px solid var(--side); border-radius: 4px; background: #ffffff8a; color: var(--side); font-size: 13px; }
 .more:hover { background: #fff; }
 .more.icon { width: 28px; height: 26px; padding: 0; display: grid; place-content: center; }
@@ -181,7 +181,7 @@ h1, h2, p { margin: 0; }
 .top .gone small { margin-left: 8px; padding: 1px 6px; border-radius: 4px; background: var(--ink); color: #fff; font: 12px/1.4 "Avenir Next", "Segoe UI", system-ui, sans-serif; }
 .empty { margin-top: 16px; }
 
-/* Dua kolom saran ban hanya muat di papan yang lebar. */
+/* Two columns of ban suggestions only fit on a wide board. */
 @container (max-width: 960px) {
   .bans .tips { grid-template: none / 1fr; grid-auto-flow: row; }
   .bans .tips li:nth-child(n + 6) { display: none; }
@@ -208,7 +208,7 @@ h1, h2, p { margin: 0; }
   .top td, .top th { padding-inline: 4px; }
   .top .last { display: none; }
   .top .gone small { display: table; margin: 2px 0 4px; }
-  /* Daftar hero baru muncul saat mencari, agar papan tetap terlihat. */
+  /* The hero list only appears while searching, so the board stays visible. */
   .search:placeholder-shown + .heroes, .now p { display: none; }
   .actions button, .actions .main { flex: 1 1 40%; font-size: 13px; }
   :root { --row: 26px; }
@@ -235,10 +235,10 @@ h1, h2, p { margin: 0; }
 const LANES = ["exp", "jungle", "mid", "gold", "roam"];
 const LANE_NAMES = { exp: "EXP", jungle: "Jungle", mid: "Mid", gold: "Gold", roam: "Roam" };
 const SIDES = ["blue", "red"];
-// Giliran bawaan (0 biru, 1 merah). Hanya petunjuk: slot mana pun boleh diisi kapan saja.
+// Default turn order (0 blue, 1 red). Only a hint: any slot can be filled at any time.
 const ORDER = [["bans", [0, 1, 0, 1, 0, 1]], ["picks", [0, 1, 1, 0, 0, 1]], ["bans", [1, 0, 1, 0]], ["picks", [1, 0, 0, 1]]]
   .flatMap(([kind, turns]) => turns.map(t => ({ kind, t })));
-const BAR_FULL = 0.5; // peluang yang memenuhi lebar bar
+const BAR_FULL = 0.5; // probability that fills the whole bar
 const STORE = "mlbb-draft";
 const $ = id => document.getElementById(id);
 
@@ -247,14 +247,14 @@ const emptyState = () => ({ teams: [emptyTeam(), emptyTeam()], previous: [] });
 let options, teamOf, laneOrder;
 let state = emptyState();
 let undo = [];
-let chosen = null;   // slot yang diklik: {t, kind, key}; key = lane atau nomor ban
-let tips = null;     // jawaban server terakhir
+let chosen = null;   // clicked slot: {t, kind, key}; key = lane or ban number
+let tips = null;     // latest server response
 let analysis = null;
 let stale = false;
 let justPicked = null;
 let request = null;
 
-// Teks selalu masuk sebagai node, karena nama tim dan player berasal dari wiki.
+// Text always goes in as a node, because team and player names come from the wiki.
 function h(tag, props = {}, ...children) {
   const node = document.createElement(tag);
   for (const [key, value] of Object.entries(props)) {
@@ -281,7 +281,7 @@ function turn() {
   return null;
 }
 
-// ---------- perubahan state ----------
+// ---------- state changes ----------
 
 function commit(change) {
   undo.push(JSON.stringify(state));
@@ -291,7 +291,7 @@ function commit(change) {
 
 function after() {
   chosen = null;
-  try { localStorage.setItem(STORE, JSON.stringify(state)); } catch { /* draft tetap jalan tanpa penyimpanan */ }
+  try { localStorage.setItem(STORE, JSON.stringify(state)); } catch { /* the draft still works without storage */ }
   render();
   refresh();
 }
@@ -302,7 +302,7 @@ function setTeam(t, value) {
   const team = teamOf.get(name);
   if (name && !team) { render(); return showError(`Tim "${value.trim()}" tidak ada di data. Pilih dari daftar.`); }
   if (name && name === state.teams[1 - t].team) { render(); return showError("Kedua tim tidak boleh sama."); }
-  // Draft dan seri lama milik pasangan tim sebelumnya.
+  // The old draft and series belong to the previous pair of teams.
   commit(() => {
     const other = state.teams[1 - t];
     state = emptyState();
@@ -394,7 +394,7 @@ async function refresh() {
 
 const showError = text => { $("error").textContent = text; };
 
-// ---------- tampilan ----------
+// ---------- rendering ----------
 
 function tipList(t, kind, key) {
   const used = usedHeroes();
@@ -426,7 +426,7 @@ function headCell(t) {
   const input = h("input", { id: `team-${t}`, value: state.teams[t].team, list: "teams", autocomplete: "off",
     placeholder: t ? "Tim merah" : "Tim biru", "aria-label": t ? "Tim merah" : "Tim biru",
     onfocus: event => event.target.select(), 
-    // Ditunda agar Tab selesai memindahkan fokus sebelum papan digambar ulang.
+    // Deferred so Tab finishes moving the focus before the board is redrawn.
     onchange: event => setTimeout(setTeam, 0, t, event.target.value) });
   const win = analysis && Math.round(analysis.win * 100);
   return h("section", { className: `cell head ${SIDES[t]}` },
@@ -463,7 +463,7 @@ function laneCell(t, lane) {
 const signed = x => x.toLocaleString("id-ID", { signDisplay: "always", minimumFractionDigits: 1 });
 const sides = p => { const blue = Math.round(p * 100); return [blue, 100 - blue].map(x => ({ text: `${x}%`, width: x })); };
 
-// Satu baris analisa: nilai biru, nama aspek di tengah, nilai merah.
+// One analysis row: blue value, aspect name in the middle, red value.
 function aspect(name, [blue, red]) {
   const cell = (side, value) => {
     const bar = h("i");
@@ -475,7 +475,7 @@ function aspect(name, [blue, red]) {
 
 const group = (title, note) => h("p", { className: "group" }, h("b", {}, title), ` ${note}`);
 
-// Nilai pasangan hero dalam simpangan baku; selisih kecil tidak berarti apa-apa.
+// Hero pair values are in standard deviations; small gaps mean nothing.
 function better(value) {
   if (Math.abs(value) < 0.5) return [{ text: "setara" }, { text: "setara" }];
   const good = { text: "lebih baik", width: Math.min(Math.abs(value) / 3, 1) * 100 };
@@ -526,9 +526,9 @@ function barsIcon() {
   return svg;
 }
 
-// ---------- hero andalan ----------
+// ---------- most picked heroes ----------
 
-let view = null; // {t, player: lane atau null untuk tim, lane: saringan role, recent}
+let view = null; // {t, player: lane, or null for the team, lane: role filter, recent}
 
 function openTop(t, player) {
   view = { t, player, lane: null, recent: true };
@@ -551,7 +551,7 @@ async function loadTop(change = {}) {
   try {
     const response = await fetch(`/api/most-picked?${query}`);
     if (response.ok) data = await response.json();
-  } catch { /* ditangani di bawah */ }
+  } catch { /* handled below */ }
   if (view === mine) renderTop(data);
 }
 
@@ -582,7 +582,7 @@ function renderTop(data) {
           h("td", {}, h("span", {}, x.hero), status && h("small", {}, status)),
           h("td", {}, LANE_NAMES[x.lane]),
           h("td", { className: "count" }, bar, h("span", {}, `${x.games} (${percent(x.games / data.games)})`)),
-          // Di bawah 5 game, persentase menang menyesatkan.
+          // Under 5 games, a win percentage is misleading.
           h("td", {}, x.games < 5 ? `${x.wins} dari ${x.games}` : percent(x.wins / x.games)),
           h("td", { className: "last" }, shortDate(x.last)));
       })));
@@ -672,7 +672,7 @@ function choose(hero) {
   place(hero, turn());
 }
 
-// Di layar sentuh, fokus otomatis akan membuka keyboard dan menutupi papan.
+// On touch screens, auto focus would open the keyboard and cover the board.
 function focusSearch() {
   if (matchMedia("(hover: hover)").matches) $("search").focus({ preventScroll: true });
 }
@@ -680,7 +680,7 @@ function focusSearch() {
 $("search").addEventListener("input", renderPool);
 $("top").addEventListener("click", event => { if (event.target === $("top")) $("top").close(); });
 document.addEventListener("keydown", event => {
-  if ($("top").open) return; // dialog punya tombolnya sendiri
+  if ($("top").open) return; // the dialog has its own keys
   const typing = event.target.matches("input, select");
   if ((event.metaKey || event.ctrlKey) && event.key.toLowerCase() === "z" && !event.shiftKey) {
     if (typing && event.target.id !== "search" || $("search").value) return;
@@ -701,7 +701,7 @@ function restore() {
     const heroes = [...saved.teams.flatMap(t => [...Object.values(t.picks), ...t.bans]),
       ...saved.previous.flatMap(g => [...g.picks.flat(), ...g.bans.flat()])];
     if (saved.teams.length === 2 && saved.teams.every(t => !t.team || teamOf.has(t.team)) && heroes.every(x => laneOrder.has(x))) state = saved;
-  } catch { /* belum ada draft tersimpan, atau bentuknya sudah berubah */ }
+  } catch { /* no saved draft yet, or its shape has changed */ }
 }
 
 async function start() {

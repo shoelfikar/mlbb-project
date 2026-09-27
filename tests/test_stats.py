@@ -7,10 +7,10 @@ from mlbb.stats import PickStats
 @pytest.fixture(scope="module")
 def games():
     games = make_games()
-    games["date"] = ["2025-06-01"] * 40 + ["2026-01-10"] * 20  # dua periode
+    games["date"] = ["2025-06-01"] * 40 + ["2026-01-10"] * 20  # two periods
     for i, hero in enumerate(["Fanny"] * 30 + ["Ling"] * 30):
         games.loc[i, "t1_jungle"] = hero
-    games.loc[50:, "team1"] = "c"  # p11 pindah tim
+    games.loc[50:, "team1"] = "c"  # p11 changes teams
     return games
 
 

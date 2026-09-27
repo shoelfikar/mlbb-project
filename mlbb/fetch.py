@@ -1,4 +1,4 @@
-"""Ambil wikitext turnamen S/A-Tier dari MediaWiki API Liquipedia ke data/raw/."""
+"""Fetch the wikitext of S/A-Tier tournaments from Liquipedia's MediaWiki API into data/raw/."""
 
 import csv
 import json
@@ -24,9 +24,9 @@ INDEX_FIELDS = ["page", "root", "tournament", "tier", "tier_type", "sdate", "eda
 
 SINCE = "2025-01-01"
 TIERS = {"1", "2"}
-# Ketentuan API Liquipedia: maksimal 1 request per 2 detik.
+# Liquipedia API terms: at most 1 request per 2 seconds.
 MIN_INTERVAL = 2.1
-# Halaman masih sering dikoreksi beberapa hari setelah turnamen selesai.
+# Pages are often still corrected for a few days after a tournament ends.
 SETTLE_DAYS = 14
 
 
@@ -37,7 +37,7 @@ class Api:
         self.last = 0.0
 
     def get(self, **params):
-        """Satu query, mengikuti `continue` sampai habis; menghasilkan tiap blok `query`."""
+        """One query, following `continue` to the end; yields each `query` block."""
         base = {"action": "query", "format": "json", "formatversion": 2, **params}
         cont = {}
         while True:
@@ -78,7 +78,7 @@ def fetch_pages(api, titles):
                 elif "revisions" in page:
                     text = page["revisions"][0]["slots"]["main"]["content"]
                 else:
-                    continue  # isinya datang di blok `continue` berikutnya
+                    continue  # its content arrives in the next `continue` block
                 page_path(page["title"]).write_text(text, encoding="utf-8")
         print(f"  {min(i + 50, len(titles))}/{len(titles)} halaman", flush=True)
 
@@ -107,12 +107,12 @@ def is_final(edate):
 
 
 def tournaments_of(title):
-    """Halaman ber-infobox turnamen dari yang terdekat: diri sendiri, lalu induknya."""
+    """Pages with a tournament infobox, nearest first: the page itself, then its parents."""
     return [t for t in [title, *ancestors(title)] if is_tournament(read_page(t))]
 
 
 def inherited_date(roots, name):
-    """Infobox kualifikasi sering tanpa tanggal; pakai tanggal turnamen induknya."""
+    """Qualifier infoboxes often have no dates; use the dates of the parent tournament."""
     return next((d for d in (iso_date(read_page(t), name) for t in roots) if d), "")
 
 
@@ -146,7 +146,7 @@ def main():
     ]
 
     print(f"{len(drafts)} halaman draft. Mengambil yang baru atau belum final...", flush=True)
-    # Semua halaman harus ada sebelum induk ditentukan, supaya hasilnya tidak bergantung isi cache.
+    # All pages must exist before parents are resolved, so the result does not depend on the cache.
     pages = set(drafts) | {parent for title in drafts for parent in ancestors(title)}
     fetch_pages(api, [t for t in pages if needs_fetch(t)])
 

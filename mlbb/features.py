@@ -1,4 +1,4 @@
-"""History pick/ban per meta, coach, tim, dan player, dengan bobot yang mengecil seiring waktu."""
+"""Pick/ban history per meta, coach, team, and player, with weights that shrink over time."""
 
 from collections import defaultdict
 from dataclasses import dataclass, field
@@ -13,7 +13,7 @@ META = ("meta", "")
 
 
 class History:
-    """Hitungan berbobot; bobot sebuah game menjadi separuh setiap `half_life` hari."""
+    """Weighted counts; the weight of a game halves every `half_life` days."""
 
     def __init__(self, heroes, half_life):
         self.heroes = list(heroes)
@@ -24,11 +24,11 @@ class History:
         self.wins = defaultdict(lambda: np.zeros((len(LANES), size)))
         self.bans = defaultdict(lambda: np.zeros(size))
         self.ban_games = defaultdict(float)
-        self.together = np.zeros((size, size))  # dipick bersama dalam satu tim
-        self.versus = np.zeros((size, size))  # dipick berhadapan
+        self.together = np.zeros((size, size))  # picked together on one team
+        self.versus = np.zeros((size, size))  # picked against each other
 
     def weight(self, day):
-        # Bobot dibuat membesar untuk game baru, sehingga hitungan lama tidak perlu diubah tiap hari.
+        # Newer games get larger weights, so old counts do not need updating every day.
         return 2.0 ** ((date.fromisoformat(day) - EPOCH).days / self.half_life)
 
     def add(self, game):
@@ -52,14 +52,14 @@ class History:
                 self.ban_games[key] += w
 
     def pick_counts(self, day, team, coach, players):
-        """Hitungan pick (level, lane, hero) dari yang paling umum: meta, coach, tim, player."""
+        """Pick counts (level, lane, hero), most general level first: meta, coach, team, player."""
         empty = np.zeros((len(LANES), len(self.heroes)))
         rows = [self.picks.get(key, empty) for key in (META, ("coach", coach), ("team", team))]
         rows.append(np.stack([self.picks.get(("player", p), empty)[i] for i, p in enumerate(players)]))
         return np.stack(rows) / self.weight(day)
 
     def ban_counts(self, day, team, opponent):
-        """Hitungan ban (level, hero) dan jumlah gamenya: meta, oleh tim, terhadap lawan."""
+        """Ban counts (level, hero) and their number of games: meta, by the team, against the opponent."""
         keys = (META, ("team", team), ("against", opponent))
         empty = np.zeros(len(self.heroes))
         w = self.weight(day)
@@ -68,7 +68,7 @@ class History:
 
 
 def walk(games, *histories):
-    """Hasilkan tiap game sebelum ia (dan game lain di hari yang sama) masuk ke history."""
+    """Yield each game before it (and other games on the same day) enters the history."""
     for _, day in games.groupby("date", sort=True):
         rows = day.to_dict("records")
         yield from rows
@@ -78,7 +78,7 @@ def walk(games, *histories):
 
 
 def pick_probs(counts, levels, strengths):
-    """Mulai dari meta, lalu tiap level yang lebih khusus menggeser sesuai banyaknya data."""
+    """Start from the meta, then let each more specific level shift it according to how much data it has."""
     size = counts.shape[-1]
     meta = counts[..., 0, :, :]
     p = (meta + 1 / size) / (meta.sum(-1, keepdims=True) + 1)
@@ -89,15 +89,15 @@ def pick_probs(counts, levels, strengths):
 
 
 def without(p, unavailable):
-    """Buang hero yang sudah tidak tersedia, lalu normalkan lagi per lane."""
+    """Drop heroes that are no longer available, then normalize again per lane."""
     p = np.where(unavailable[..., None, :], 0, p)
     return p / p.sum(-1, keepdims=True)
 
 
 def share_out(p, total):
-    """Skalakan peluang agar berjumlah `total` tanpa ada yang melebihi 1."""
+    """Scale probabilities to sum to `total` without any of them exceeding 1."""
     full = np.zeros(p.shape, bool)
-    for _ in range(5):  # hero yang mencapai peluang 1 ditahan, sisa jatah dibagi ke yang lain
+    for _ in range(5):  # heroes that reach probability 1 are held there, the rest is shared among the others
         rest = np.where(full, 0, p)
         scale = (total - full.sum(-1, keepdims=True)) / rest.sum(-1, keepdims=True)
         p = np.where(full, 1, np.minimum(rest * scale, 1))
@@ -106,7 +106,7 @@ def share_out(p, total):
 
 
 def ban_probs(counts, games, levels, strengths, total=5, unavailable=False):
-    """Peluang tiap hero di-ban oleh satu tim; jumlahnya `total`."""
+    """Chance of each hero being banned by one team; sums to `total`."""
     size = counts.shape[-1]
     meta = (counts[..., 0, :] + 5 / size) / (games[..., 0, None] + 1)
     p = meta
@@ -116,19 +116,19 @@ def ban_probs(counts, games, levels, strengths, total=5, unavailable=False):
     return share_out(np.where(unavailable, 0, p), total)
 
 
-# ---------- fitur model ----------
+# ---------- model features ----------
 
 @dataclass
 class Side:
-    """Satu tim dalam draft yang sedang berjalan; hero ditulis sebagai indeks."""
+    """One team in a draft in progress; heroes are written as indices."""
 
     team: str
     coach: str
     players: list  # per lane
     blue: bool
-    picks: dict = field(default_factory=dict)  # nomor lane -> hero
+    picks: dict = field(default_factory=dict)  # lane number -> hero
     bans: list = field(default_factory=list)
-    previous: list = field(default_factory=list)  # game sebelumnya di seri ini: (picks, bans, menang)
+    previous: list = field(default_factory=list)  # earlier games in this series: (picks, bans, won)
 
 
 PICK_FEATURES = [
@@ -143,7 +143,7 @@ BAN_FEATURES = [
     "seri_diban", "seri_diban_lawan", "seri_dipick", "seri_dipick_lawan", "seri_dipick_lawan_menang",
     "seri_game", "blue", "jumlah_ban", "jumlah_ban_lawan", "jumlah_pick", "jumlah_pick_lawan",
 ]
-# Dari evaluasi baseline di data validasi.
+# From the baseline evaluation on the validation data.
 PICK_STRENGTHS = {1: 300, 2: 300, 3: 10}
 BAN_STRENGTHS = {1: 30, 2: 10}
 PAIR_STRENGTH = 10
@@ -151,7 +151,7 @@ WIN_STRENGTH = 10
 
 
 def pair_lift(pairs, picked, rate, partners):
-    """Log seberapa lebih sering tiap hero muncul bersama/melawan `partners` dibanding biasanya."""
+    """Log of how much more often each hero appears with/against `partners` than usual."""
     if not partners:
         return np.zeros(len(rate))
     joint = pairs[:, partners] + PAIR_STRENGTH * rate[:, None]
@@ -163,7 +163,7 @@ def win_rate(wins, picks):
 
 
 def series_counts(previous, size):
-    """(dipick, dipick lalu menang, dipick di game terakhir, diban) per hero dalam seri ini."""
+    """(picked, picked and won, picked in the last game, banned) per hero in this series."""
     out = np.zeros((4, size))
     for n, (picks, bans, won) in enumerate(previous, 1):
         out[0, picks] += 1
@@ -174,7 +174,7 @@ def series_counts(previous, size):
 
 
 class DraftFeatures:
-    """Fitur untuk satu sudut pandang tim, dipakai sama persis saat training dan saat live."""
+    """Features from one team's point of view, used identically in training and live."""
 
     def __init__(self, recent, old, day, me, foe):
         self.me, self.foe = me, foe
@@ -198,7 +198,7 @@ class DraftFeatures:
         return pair_lift(self.pairs[kind], self.picked, self.rate, list(side.picks.values()))
 
     def pick(self):
-        """(lane, hero, fitur) dan peluang gabungan yang sudah membuang hero terpakai."""
+        """(lane, hero, features) and the blended probabilities, with used heroes already removed."""
         me, foe = self.me, self.foe
         recent, old = self.counts["me", "recent"], self.counts["me", "old"]
         base = without(self.p["me", "recent"], self.used)
@@ -222,7 +222,7 @@ class DraftFeatures:
         return np.stack([np.broadcast_to(c, shape) for c in columns], -1).astype(np.float32), base
 
     def ban(self):
-        """(hero, fitur) dan peluang ban gabungan yang sudah membuang hero terpakai."""
+        """(hero, features) and the blended ban probabilities, with used heroes already removed."""
         me, foe = self.me, self.foe
         (new, new_games), (old, old_games) = (h.ban_counts(self.day, me.team, foe.team)
                                               for h in (self.recent, self.old))

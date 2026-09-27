@@ -40,7 +40,7 @@ def test_decay_and_levels():
     history.add(game("2026-01-01"))
     picks = history.pick_counts("2026-01-31", "a", "ca", ["p10", "tidak dikenal", "", "p13", "p14"])
     meta, coach, team, player = picks
-    assert np.isclose(meta.sum(), 5)  # 10 pick, umur satu half-life
+    assert np.isclose(meta.sum(), 5)  # 10 picks, one half-life old
     assert np.isclose(coach[0, 0], 0.5) and np.isclose(team[0, 0], 0.5)
     assert np.isclose(player[0, 0], 0.5) and player[1].sum() == player[2].sum() == 0
     bans, games = history.ban_counts("2026-01-31", "a", "b")

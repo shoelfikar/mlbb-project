@@ -30,9 +30,9 @@ dist-ssr
 __pycache__
 .pytest_cache
 
-# Data hasil unduhan, dibuat ulang lewat mlbb.fetch
+# Downloaded data, rebuilt with mlbb.fetch
 /data/
 
-# Catatan kerja lokal
+# Local working notes
 /PLAN.md
 /CLAUDE.md
