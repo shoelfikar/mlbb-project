@@ -130,12 +130,13 @@ def main():
     PAGES.mkdir(parents=True, exist_ok=True)
     api = Api(contact)
 
-    print("Alias hero...", flush=True)
+    print("Alias dan atribut hero...", flush=True)
     fetch_pages(api, [HERO_MODULE])
     heroes = parse_aliases(read_page(HERO_MODULE))
     if not heroes:
         sys.exit(f"Tabel alias hero kosong; format {HERO_MODULE} mungkin berubah.")
     HEROES.write_text(json.dumps(heroes, ensure_ascii=False, indent=1), encoding="utf-8")
+    fetch_pages(api, set(heroes.values()))
 
     print("Daftar halaman yang memuat draft...", flush=True)
     drafts = [

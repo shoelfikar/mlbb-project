@@ -1,0 +1,146 @@
+"""Web lokal papan draft: `uv run python -m mlbb.app`, lalu buka http://127.0.0.1:8000."""
+
+from pathlib import Path
+from typing import Annotated, Literal
+
+import pandas as pd
+import uvicorn
+from fastapi import FastAPI, HTTPException
+from fastapi.responses import FileResponse
+from pydantic import BaseModel, Field
+
+from mlbb.analysis import Analyst
+from mlbb.heroes import LANES
+from mlbb.parse import GAMES, HERO_INFO, ROSTERS
+from mlbb.predict import Predictor
+from mlbb.stats import RECENT_DAYS, PickStats
+
+PAGE = Path(__file__).parent / "static" / "index.html"
+STAFF = "coach|analyst|manager"
+
+Lane = Literal["exp", "jungle", "mid", "gold", "roam"]
+Five = Annotated[list[str], Field(min_length=5, max_length=5)]
+Bans = Annotated[list[str], Field(max_length=5)]
+
+
+class TeamState(BaseModel):
+    team: str
+    coach: str = ""
+    players: Five  # urut lane; "" jika tidak diketahui
+    picks: dict[Lane, str] = {}
+    bans: Bans = []
+
+
+class PlayedGame(BaseModel):
+    picks: tuple[Five, Five]
+    bans: tuple[Bans, Bans]
+    winner: Literal[0, 1]
+
+
+class Draft(BaseModel):
+    teams: tuple[TeamState, TeamState]  # biru, merah
+    previous: Annotated[list[PlayedGame], Field(max_length=6)] = []
+
+
+def team_options(games, rosters):
+    """Tim dari yang terakhir bermain, dengan lineup game terakhirnya; `games` harus urut tanggal."""
+    names = dict(zip(rosters.player, rosters.name))
+    recent_from = str((pd.Timestamp(games.date.max()) - pd.Timedelta(days=RECENT_DAYS)).date())
+    players = rosters[~rosters.role.str.contains(STAFF)]
+    members = {key: list(group.player) for key, group in players.groupby(["root", "team"])}
+    teams = {}
+    for game in games.to_dict("records"):
+        for t in (1, 2):
+            team = teams.setdefault(game[f"team{t}"], {"games": 0, "recent": 0, "players": [""] * 5})
+            lineup = [game[f"t{t}_{lane}_player"] for lane in LANES]
+            team["games"] += 1
+            team["recent"] += game["date"] >= recent_from
+            team["last"], team["root"], team["coach"] = game["date"], game["root"], game[f"coach{t}"]
+            team["players"] = [new or old for new, old in zip(lineup, team["players"])]
+    out = []
+    for name, team in sorted(teams.items(), key=lambda item: item[1]["last"], reverse=True):
+        roster = dict.fromkeys([*filter(None, team["players"]), *members.get((team.pop("root"), name), [])])
+        out.append({"team": name, **team, "roster": [{"id": p, "name": names.get(p, p)} for p in roster]})
+    return out
+
+
+def hero_options(heroes, games):
+    """Hero beserta role-nya, dari yang paling sering dipakai."""
+    counts = {hero: [0] * 5 for hero in heroes}
+    for i, lane in enumerate(LANES):
+        for hero, n in pd.concat([games[f"t1_{lane}"], games[f"t2_{lane}"]]).value_counts().items():
+            counts[hero][i] = int(n)
+    return [{"name": hero, "lanes": [LANES[i] for i in sorted(range(5), key=lambda i: -counts[hero][i])]}
+            for hero in sorted(heroes)]
+
+
+def check(draft, teams, heroes):
+    """Pesan kesalahan untuk draft yang tidak masuk akal, atau None."""
+    a, b = draft.teams
+    for side in draft.teams:
+        if side.team not in teams:
+            return f"Tim tidak dikenal: {side.team}"
+    if a.team == b.team:
+        return "Kedua tim tidak boleh sama"
+    drafts = [[*a.picks.values(), *b.picks.values(), *a.bans, *b.bans]]
+    drafts += [[*g.picks[0], *g.picks[1], *g.bans[0], *g.bans[1]] for g in draft.previous]
+    for used in drafts:
+        for hero in used:
+            if hero not in heroes:
+                return f"Hero tidak dikenal: {hero}"
+            if used.count(hero) > 1:
+                return f"{hero} dipakai dua kali di draft yang sama"
+    return None
+
+
+def create_app(predictor, analyst, games, rosters):
+    app = FastAPI(title="MLBB Draft Predictor")
+    options = {"teams": team_options(games, rosters), "heroes": hero_options(predictor.heroes, games),
+               "until": games.date.max()}
+    stats = PickStats(games)
+    teams, heroes = {t["team"] for t in options["teams"]}, set(predictor.heroes)
+
+    @app.get("/")
+    def page():
+        return FileResponse(PAGE)
+
+    @app.get("/api/options")
+    def get_options():
+        return options
+
+    @app.get("/api/most-picked")
+    def most_picked(team: str = "", player: str = "", lane: Lane | None = None, recent: bool = True):
+        if not team and not player:
+            raise HTTPException(422, "Isi nama tim atau player")
+        return stats.top(team=team, player=player, lane=lane, recent=recent)
+
+    @app.post("/api/predict")
+    def predict(draft: Draft):
+        if error := check(draft, teams, heroes):
+            raise HTTPException(422, error)
+        sides = [predictor.side(s.team, s.coach, s.players, i == 0, s.picks, s.bans,
+                                [(g.picks[i], g.bans[i], g.winner == i) for g in draft.previous])
+                 for i, s in enumerate(draft.teams)]
+        top = lambda chances, n: [{"hero": h, "p": round(p, 4)} for h, p in list(chances.items())[:n]]
+        out = []
+        for me, foe in (sides, sides[::-1]):
+            result = predictor.predict(me, foe)
+            out.append({"picks": {lane: top(p, 5) for lane, p in result["picks"].items()},
+                        "bans": top(result["bans"], 10)})
+        analysis = analyst.analyze(*((s.team, s.players, s.picks) for s in draft.teams))
+        return {"teams": out, "analysis": analysis}
+
+    return app
+
+
+def main():
+    games = pd.read_csv(GAMES, keep_default_na=False)
+    rosters = pd.read_csv(ROSTERS, keep_default_na=False)
+    predictor = Predictor(games=games)
+    analyst = Analyst(games, pd.read_csv(HERO_INFO, keep_default_na=False), predictor.heroes)
+    # Hanya untuk komputer ini; tidak ada login.
+    uvicorn.run(create_app(predictor, analyst, games, rosters), host="127.0.0.1", port=8000)
+
+
+if __name__ == "__main__":
+    main()

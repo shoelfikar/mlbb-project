@@ -1,0 +1,727 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>MLBB Draft Predictor</title>
+<link rel="icon" href="data:,">
+<style>
+:root {
+  --ink: #17203d;
+  --muted: #4b5675;
+  --blue: #1d4eb5;
+  --blue-field: #dbe6f8;
+  --blue-bar: #a5c1f0;
+  --red: #b0262f;
+  --red-field: #f8dfdd;
+  --red-bar: #efb0ab;
+  --turn: #f5b81f;
+  --pool: #1c2747;
+  --row: 22px;
+  --condensed: "Avenir Next Condensed", "Roboto Condensed", "Arial Narrow", sans-serif;
+}
+* { box-sizing: border-box; }
+html { background: var(--pool); color: var(--ink); font: 15px/1.4 "Avenir Next", "Segoe UI", system-ui, sans-serif; }
+body { margin: 0; display: grid; grid-template-columns: minmax(0, 1fr) 316px; min-height: 100vh; }
+button, input, select { font: inherit; color: inherit; }
+button { cursor: pointer; }
+button:disabled { cursor: not-allowed; }
+:focus-visible { outline: 3px solid var(--turn); outline-offset: 1px; }
+h1, h2, p { margin: 0; }
+.sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+
+/* Papan: biru di kiri, merah di kanan, lane di tengah. Bar saran tumbuh dari tengah ke luar. */
+.board { container-type: inline-size; display: grid; grid-template-columns: minmax(0, 1fr) 76px minmax(0, 1fr); grid-auto-flow: dense; align-content: start; flex: 1;
+  background: linear-gradient(90deg, var(--blue-field) 50%, var(--red-field) 50%); }
+.spine { grid-column: 2; display: grid; place-content: center; text-align: center; background: #fff; font-weight: 600;
+  border-bottom: 1px solid #d5dbe8; }
+.cell { min-width: 0; padding: 8px 10px; border-bottom: 1px solid #17203d1f; }
+.cell.blue { grid-column: 1; }
+.cell.red { grid-column: 3; }
+.blue { --side: var(--blue); --bar: var(--blue-bar); }
+.red { --side: var(--red); --bar: var(--red-bar); }
+
+.head { padding-block: 12px; }
+.head input { width: 100%; padding: 4px 8px; border: 0; border-bottom: 3px solid var(--side); border-radius: 4px 4px 0 0;
+  background: #ffffffb8; font: 600 24px/1.25 var(--condensed); text-transform: uppercase; }
+.head input::placeholder { text-transform: none; color: var(--muted); opacity: 1; }
+.head input::-webkit-calendar-picker-indicator { display: none !important; }
+.head .name { display: flex; gap: 12px; align-items: center; }
+.red .name { flex-direction: row-reverse; }
+.odds { flex: none; min-width: 62px; text-align: center; font: 600 26px/1 var(--condensed); font-variant-numeric: tabular-nums; color: var(--side); }
+.odds small { display: block; font: 13px/1.2 "Avenir Next", "Segoe UI", system-ui, sans-serif; color: var(--muted); }
+.stale .odds { opacity: .45; }
+.head p { margin-top: 6px; min-height: 21px; font-size: 13px; color: var(--muted); }
+.head .few { color: var(--ink); font-weight: 600; }
+.red.head, .red.head input { text-align: right; }
+.score { font: 600 26px/1 var(--condensed); font-variant-numeric: tabular-nums; }
+.score small { display: block; margin-bottom: 4px; font: 600 13px/1.2 "Avenir Next", "Segoe UI", system-ui, sans-serif; }
+
+.lane, .bans { display: grid; grid-template-columns: 148px minmax(0, 1fr); gap: 10px; }
+.red.lane, .red.bans { grid-template-columns: minmax(0, 1fr) 148px; }
+.red > .own { order: 2; }
+.own { display: grid; align-content: start; gap: 4px; }
+.own select { width: 100%; height: 26px; padding: 0 2px; border: 0; border-radius: 4px; background: transparent; font-size: 14px; }
+.own select:hover { background: #ffffff8a; }
+.slot { width: 100%; min-height: 40px; padding: 4px 8px; border: 1.5px dashed color-mix(in srgb, var(--side) 55%, transparent);
+  border-radius: 6px; background: #ffffff70; color: var(--muted); text-align: left; transition: background .15s, box-shadow .15s; }
+.slot:hover { background: #fff; }
+.bans .slot { min-height: var(--row); padding: 0 8px; font-size: 13px; line-height: 19px; }
+.slot.filled { border: 1.5px solid var(--side); background: #fff; color: var(--ink); font-weight: 600; }
+.bans .slot.filled { text-decoration: line-through; text-decoration-color: var(--side); text-decoration-thickness: 2px; }
+.slot.turn { border: 1.5px solid var(--ink); background: var(--turn); color: var(--ink); font-weight: 600; }
+.slot.chosen { box-shadow: 0 0 0 3px var(--turn); }
+
+.tips { display: grid; align-content: start; min-height: calc(5 * var(--row)); margin: 0; padding: 0; list-style: none;
+  transition: opacity .15s; }
+.bans .tips { grid-template: repeat(5, var(--row)) / 1fr 1fr; grid-auto-flow: column; column-gap: 8px; }
+/* Kolom pertama selalu yang terdekat dengan tengah. */
+.blue.bans .tips { direction: rtl; }
+.blue.bans .tips li { direction: ltr; }
+.stale .tips { opacity: .45; }
+.tip { position: relative; display: flex; gap: 6px; align-items: center; width: 100%; height: var(--row); padding: 0 4px;
+  border: 0; border-radius: 4px; background: none; font: 500 16px/1 var(--condensed); white-space: nowrap; text-align: left; }
+.blue .tip { flex-direction: row-reverse; text-align: right; }
+.tip i { position: absolute; inset: 1px auto 1px 0; border-radius: 0 3px 3px 0; background: var(--bar); }
+.blue .tip i { inset: 1px 0 1px auto; border-radius: 3px 0 0 3px; }
+.tip b, .tip span { position: relative; }
+.tip b { flex: none; width: 34px; font-weight: inherit; font-variant-numeric: tabular-nums; }
+.tip span { overflow: hidden; text-overflow: ellipsis; line-height: 1.3; }
+.tip:hover { background: #ffffffb0; }
+.tip:first-child { font-weight: 600; }
+
+/* Pick yang sudah masuk menjadi blok warna penuh. */
+.picked { display: grid; align-items: center; min-height: calc(5 * var(--row)); padding: 0 14px; border-radius: 6px;
+  background: var(--side); color: #fff; font: 600 34px/1.05 var(--condensed); }
+.blue .picked { text-align: right; }
+.picked.new { animation: lock .28s ease-out; }
+.blue .picked.new { --from: inset(0 0 0 100% round 6px); }
+.red .picked.new { --from: inset(0 100% 0 0 round 6px); }
+@keyframes lock { from { clip-path: var(--from); } to { clip-path: inset(0 round 6px); } }
+/* Setelah 10 pick masuk, baris lane memendek supaya analisa langsung terlihat. */
+.done .picked { min-height: 52px; font-size: 26px; }
+.done .own { grid-template-columns: 1fr; gap: 0; }
+.done .lane .slot { min-height: 26px; padding-block: 0; }
+
+.summary { grid-column: 1 / -1; padding: 16px 24px 14px; background: #fff; text-align: center; }
+.summary h2 { font: 600 26px/1.15 var(--condensed); }
+.summary p { margin-top: 4px; text-wrap: balance; }
+.group { grid-column: 1 / -1; padding: 10px 24px 4px; background: #fff; text-align: center; font-size: 13px; color: var(--muted); }
+.group b { color: var(--ink); }
+.aspect { position: relative; display: flex; align-items: center; min-height: 28px; padding: 0 10px; font: 600 17px/1 var(--condensed); }
+.blue.aspect { justify-content: flex-end; }
+.aspect i { position: absolute; inset: 3px auto 3px 0; background: var(--bar); border-radius: 0 3px 3px 0; }
+.blue.aspect i { inset: 3px 0 3px auto; border-radius: 3px 0 0 3px; }
+.aspect span { position: relative; }
+.spine.small { font-size: 12px; }
+.stale .aspect, .stale .summary { opacity: .45; }
+
+.hint { grid-column: 1 / -1; padding: 28px 24px; background: #fff; text-align: center; }
+
+/* Kolam hero */
+.pool { position: sticky; top: 0; display: flex; flex-direction: column; gap: 12px; height: 100vh; padding: 14px;
+  background: var(--pool); color: #fff; }
+.now h2 { font: 600 22px/1.2 var(--condensed); }
+.now p { min-height: 21px; font-size: 13px; color: #c3cce4; }
+.search { width: 100%; height: 40px; padding: 0 12px; border: 0; border-radius: 6px; background: #fff; color: var(--ink); }
+.search::placeholder { color: var(--muted); opacity: 1; }
+.heroes { flex: 1; min-height: 0; margin: 0; padding: 3px; overflow-y: auto; list-style: none; display: grid;
+  grid-template-columns: 1fr 1fr; gap: 3px; align-content: start; }
+.hero { width: 100%; height: 30px; padding: 0 8px; border: 0; border-radius: 4px; background: #2c3a63; color: #fff;
+  font: 500 16px/1 var(--condensed); text-align: left; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.hero:hover:enabled { background: #40518a; }
+.hero.first { background: var(--turn); color: var(--ink); font-weight: 600; }
+.hero:disabled { color: #a3aecd; }
+.hero.used { background: none; text-decoration: line-through; }
+.none { grid-column: 1 / -1; padding: 8px; color: #c3cce4; }
+.actions { display: flex; flex-wrap: wrap; gap: 6px; }
+.actions button { flex: 1 1 auto; min-height: 34px; padding: 4px 10px; border: 1px solid #6a79a6; border-radius: 6px;
+  background: none; color: #fff; }
+.actions button:hover:enabled { background: #40518a; }
+.actions button:disabled { opacity: .5; }
+.actions .main { flex-basis: 100%; border-color: var(--turn); background: var(--turn); color: var(--ink); font-weight: 600; }
+.actions .main:hover:enabled { background: #ffcf52; }
+.team-name { text-transform: uppercase; }
+.left { display: flex; flex-direction: column; min-width: 0; }
+.source { padding: 3px 10px; background: #fff; font-size: 12px; color: var(--muted); }
+.source a { color: inherit; }
+.error { padding: 8px 10px; border-radius: 6px; background: #ffe1de; color: #7c141b; font-size: 13px; }
+.error:empty { display: none; }
+
+/* Hero andalan */
+.more { flex: none; padding: 2px 8px; border: 1px solid var(--side); border-radius: 4px; background: #ffffff8a; color: var(--side); font-size: 13px; }
+.more:hover { background: #fff; }
+.more.icon { width: 28px; height: 26px; padding: 0; display: grid; place-content: center; }
+.who { display: flex; gap: 4px; }
+.about { display: flex; flex-wrap: wrap; gap: 4px 12px; align-items: center; margin-top: 6px; }
+.head .about p { margin: 0; }
+.red .about { flex-direction: row-reverse; }
+.top { width: min(680px, calc(100vw - 24px)); max-height: calc(100vh - 40px); padding: 0; border: 0; border-top: 6px solid var(--side); border-radius: 8px;
+  color: var(--ink); overflow-y: auto; }
+.top::backdrop { background: #17203d99; }
+.top > div { padding: 16px 20px 20px; }
+.top header { display: flex; gap: 12px; align-items: start; justify-content: space-between; }
+.top h2 { font: 600 26px/1.15 var(--condensed); }
+.top header p { font-size: 13px; color: var(--muted); }
+.choices { display: flex; flex-wrap: wrap; gap: 4px; margin-top: 12px; }
+.choices button, .close { min-height: 32px; padding: 3px 10px; border: 1px solid #b9c2d8; border-radius: 6px; background: #fff; }
+.choices button:hover:enabled, .close:hover { border-color: var(--side); }
+.choices button[aria-pressed=true] { border-color: var(--side); background: var(--side); color: #fff; }
+.choices button:disabled { opacity: .45; }
+.choices + .choices { margin-top: 8px; font-size: 13px; }
+.top table { width: 100%; margin-top: 14px; border-collapse: collapse; font-variant-numeric: tabular-nums; }
+.top th { padding: 4px 8px; text-align: left; font-size: 13px; font-weight: 600; color: var(--muted); }
+.top td { height: 32px; padding: 0 8px; border-top: 1px solid #e3e7f0; }
+.top td:first-child { font: 600 18px/1 var(--condensed); }
+.top td:nth-child(4), .top .gone small { white-space: nowrap; }
+.top .count { position: relative; width: 30%; }
+.top .count i { position: absolute; inset: 5px auto 5px 0; border-radius: 0 3px 3px 0; background: var(--bar); }
+.top .count span { position: relative; }
+.top .gone td:first-child span { text-decoration: line-through; color: var(--muted); }
+.top .gone small { margin-left: 8px; padding: 1px 6px; border-radius: 4px; background: var(--ink); color: #fff; font: 12px/1.4 "Avenir Next", "Segoe UI", system-ui, sans-serif; }
+.empty { margin-top: 16px; }
+
+/* Dua kolom saran ban hanya muat di papan yang lebar. */
+@container (max-width: 960px) {
+  .bans .tips { grid-template: none / 1fr; grid-auto-flow: row; }
+  .bans .tips li:nth-child(n + 6) { display: none; }
+}
+@media (max-width: 1080px) {
+  body { display: block; }
+  .pool { position: sticky; top: auto; bottom: 0; height: auto; gap: 8px; padding: 10px 14px; }
+  .heroes { flex: none; max-height: 24vh; grid-template-columns: repeat(auto-fill, minmax(118px, 1fr)); }
+}
+@media (max-width: 720px) {
+  .board { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); }
+  .spine { grid-column: 1 / -1; padding: 4px; }
+  .cell.blue { grid-column: 1; }
+  .cell.red { grid-column: 2; }
+  .cell { padding: 8px; }
+  .lane, .bans, .red.lane, .red.bans { grid-template-columns: minmax(0, 1fr); gap: 6px; }
+  .red > .own { order: 0; }
+  .head input { font-size: 18px; }
+  .picked { font-size: 26px; min-height: 60px; }
+  .aspect { padding: 0 8px; }
+  .odds { min-width: 44px; font-size: 20px; }
+  .head .name { gap: 6px; }
+  .top > div { padding: 12px; }
+  .top td, .top th { padding-inline: 4px; }
+  .top .last { display: none; }
+  .top .gone small { display: table; margin: 2px 0 4px; }
+  /* Daftar hero baru muncul saat mencari, agar papan tetap terlihat. */
+  .search:placeholder-shown + .heroes, .now p { display: none; }
+  .actions button, .actions .main { flex: 1 1 40%; font-size: 13px; }
+  :root { --row: 26px; }
+}
+@media (prefers-reduced-motion: reduce) { * { animation: none !important; transition: none !important; } }
+</style>
+</head>
+<body>
+<h1 class="sr">Papan draft MLBB</h1>
+<div class="left">
+  <main class="board" id="board"></main>
+  <footer class="source" id="source"></footer>
+</div>
+<aside class="pool" aria-label="Pilih hero">
+  <div class="now" id="now" aria-live="polite"></div>
+  <p class="error" id="error" role="alert"></p>
+  <input class="search" id="search" type="search" placeholder="Cari hero, lalu Enter" aria-label="Cari hero" autocomplete="off">
+  <ul class="heroes" id="heroes"></ul>
+  <div class="actions" id="actions"></div>
+</aside>
+<datalist id="teams"></datalist>
+<dialog class="top" id="top" aria-labelledby="top-title"></dialog>
+<script>
+const LANES = ["exp", "jungle", "mid", "gold", "roam"];
+const LANE_NAMES = { exp: "EXP", jungle: "Jungle", mid: "Mid", gold: "Gold", roam: "Roam" };
+const SIDES = ["blue", "red"];
+// Giliran bawaan (0 biru, 1 merah). Hanya petunjuk: slot mana pun boleh diisi kapan saja.
+const ORDER = [["bans", [0, 1, 0, 1, 0, 1]], ["picks", [0, 1, 1, 0, 0, 1]], ["bans", [1, 0, 1, 0]], ["picks", [1, 0, 0, 1]]]
+  .flatMap(([kind, turns]) => turns.map(t => ({ kind, t })));
+const BAR_FULL = 0.5; // peluang yang memenuhi lebar bar
+const STORE = "mlbb-draft";
+const $ = id => document.getElementById(id);
+
+const emptyTeam = () => ({ team: "", coach: "", players: ["", "", "", "", ""], picks: {}, bans: [] });
+const emptyState = () => ({ teams: [emptyTeam(), emptyTeam()], previous: [] });
+let options, teamOf, laneOrder;
+let state = emptyState();
+let undo = [];
+let chosen = null;   // slot yang diklik: {t, kind, key}; key = lane atau nomor ban
+let tips = null;     // jawaban server terakhir
+let analysis = null;
+let stale = false;
+let justPicked = null;
+let request = null;
+
+// Teks selalu masuk sebagai node, karena nama tim dan player berasal dari wiki.
+function h(tag, props = {}, ...children) {
+  const node = document.createElement(tag);
+  for (const [key, value] of Object.entries(props)) {
+    if (key in node && key !== "list") node[key] = value;
+    else node.setAttribute(key, value);
+  }
+  node.append(...children.flat().filter(child => child !== null && child !== false));
+  return node;
+}
+
+const usedHeroes = () => new Set(state.teams.flatMap(t => [...Object.values(t.picks), ...t.bans]));
+const ready = () => state.teams.every(t => t.team);
+const full = () => state.teams.every(t => Object.keys(t.picks).length === 5);
+const percent = p => p < 0.005 ? "<1%" : `${Math.round(p * 100)}%`;
+const teamName = t => h("span", { className: "team-name" }, state.teams[t].team);
+const shortDate = day => new Date(`${day}T00:00`).toLocaleDateString("id-ID", { day: "numeric", month: "short", year: "numeric" });
+
+function turn() {
+  if (chosen) return chosen;
+  const seen = { bans: [0, 0], picks: [0, 0] };
+  const have = { bans: state.teams.map(t => t.bans.length), picks: state.teams.map(t => Object.keys(t.picks).length) };
+  for (const { kind, t } of ORDER)
+    if (++seen[kind][t] > have[kind][t]) return { t, kind, key: kind === "bans" ? have.bans[t] : null };
+  return null;
+}
+
+// ---------- perubahan state ----------
+
+function commit(change) {
+  undo.push(JSON.stringify(state));
+  change();
+  after();
+}
+
+function after() {
+  chosen = null;
+  try { localStorage.setItem(STORE, JSON.stringify(state)); } catch { /* draft tetap jalan tanpa penyimpanan */ }
+  render();
+  refresh();
+}
+
+function setTeam(t, value) {
+  const name = value.trim().toLowerCase();
+  if (name === state.teams[t].team) return render();
+  const team = teamOf.get(name);
+  if (name && !team) { render(); return showError(`Tim "${value.trim()}" tidak ada di data. Pilih dari daftar.`); }
+  if (name && name === state.teams[1 - t].team) { render(); return showError("Kedua tim tidak boleh sama."); }
+  // Draft dan seri lama milik pasangan tim sebelumnya.
+  commit(() => {
+    const other = state.teams[1 - t];
+    state = emptyState();
+    state.teams[1 - t] = { ...other, picks: {}, bans: [] };
+    if (team) Object.assign(state.teams[t], { team: name, coach: team.coach, players: [...team.players] });
+    tips = analysis = null;
+  });
+  if (ready()) focusSearch();
+}
+
+function place(hero, slot) {
+  if (!slot || !ready() || usedHeroes().has(hero)) return;
+  const team = state.teams[slot.t];
+  commit(() => {
+    if (slot.kind === "bans") team.bans[Math.min(slot.key, team.bans.length)] = hero;
+    else {
+      const lane = slot.key ?? laneOrder.get(hero).find(l => !team.picks[l]);
+      team.picks[lane] = hero;
+      justPicked = `${slot.t}${lane}`;
+    }
+  });
+  focusSearch();
+}
+
+function remove({ t, kind, key }) {
+  commit(() => kind === "bans" ? state.teams[t].bans.splice(key, 1) : delete state.teams[t].picks[key]);
+}
+
+function moveLane({ t, key }, lane) {
+  commit(() => {
+    const picks = state.teams[t].picks;
+    const [hero, other] = [picks[key], picks[lane]];
+    picks[lane] = hero;
+    if (other) picks[key] = other; else delete picks[key];
+    justPicked = `${t}${lane}`;
+  });
+}
+
+function swapSides() {
+  commit(() => {
+    state.teams.reverse();
+    for (const game of state.previous) { game.picks.reverse(); game.bans.reverse(); game.winner = 1 - game.winner; }
+    tips?.reverse();
+    analysis = null;
+  });
+}
+
+function finishGame(winner) {
+  commit(() => {
+    state.previous.push({ picks: state.teams.map(t => LANES.map(l => t.picks[l])), bans: state.teams.map(t => t.bans), winner });
+    clearDraft();
+  });
+}
+
+function clearDraft() {
+  for (const team of state.teams) { team.picks = {}; team.bans = []; }
+}
+
+function undoLast() {
+  if (!undo.length) return;
+  state = JSON.parse(undo.pop());
+  tips = analysis = null;
+  after();
+}
+
+// ---------- server ----------
+
+async function refresh() {
+  request?.abort();
+  showError("");
+  if (!ready()) { tips = analysis = null; stale = false; return render(); }
+  const mine = request = new AbortController();
+  stale = true;
+  $("board").classList.add("stale");
+  try {
+    const response = await fetch("/api/predict", { method: "POST", signal: mine.signal,
+      headers: { "Content-Type": "application/json" }, body: JSON.stringify(state) });
+    const body = await response.json();
+    if (!response.ok) throw new Error(typeof body.detail === "string" ? body.detail : "Draft ditolak server. Batalkan langkah terakhir.");
+    tips = body.teams;
+    analysis = body.analysis;
+    stale = false;
+    render();
+  } catch (error) {
+    if (mine.signal.aborted) return;
+    showError(error instanceof TypeError ? "Server tidak menjawab. Pastikan mlbb.app masih berjalan, lalu muat ulang halaman. Draft ini tersimpan." : error.message);
+  }
+}
+
+const showError = text => { $("error").textContent = text; };
+
+// ---------- tampilan ----------
+
+function tipList(t, kind, key) {
+  const used = usedHeroes();
+  const list = (kind === "bans" ? tips?.[t].bans : tips?.[t].picks[key]) ?? [];
+  const label = kind === "bans" ? "Saran ban" : `Saran ${LANE_NAMES[key]}`;
+  return h("ol", { className: "tips", "aria-label": `${label} ${state.teams[t].team}` }, list.filter(tip => !used.has(tip.hero)).map(tip => {
+    const bar = h("i");
+    bar.style.width = `${Math.min(tip.p / BAR_FULL, 1) * 100}%`;
+    return h("li", {}, h("button", { className: "tip", type: "button", title: `${tip.hero} ${percent(tip.p)}`,
+      "aria-label": `${kind === "bans" ? "Ban" : "Pick"} ${tip.hero}, peluang ${percent(tip.p)}`,
+      onclick: () => place(tip.hero, { t, kind, key: kind === "bans" ? state.teams[t].bans.length : key }) },
+      bar, h("b", {}, percent(tip.p)), h("span", {}, tip.hero)));
+  }));
+}
+
+function slotButton(t, kind, key, hero, text) {
+  const now = turn();
+  const isChosen = chosen && chosen.t === t && chosen.kind === kind && chosen.key === key;
+  const isTurn = !chosen && now && !hero && now.t === t && now.kind === kind && (kind === "picks" || now.key === key);
+  const where = `${kind === "bans" ? `Ban ${key + 1}` : LANE_NAMES[key]} ${state.teams[t].team}`;
+  return h("button", { type: "button", id: `slot-${t}-${kind}-${key}`,
+    className: `slot${hero ? " filled" : ""}${isTurn ? " turn" : ""}${isChosen ? " chosen" : ""}`,
+    "aria-label": `${where}: ${hero ?? "kosong"}`, "aria-pressed": String(!!isChosen),
+    onclick: () => { chosen = isChosen ? null : { t, kind, key }; render(); focusSearch(); } }, hero ?? text);
+}
+
+function headCell(t) {
+  const info = teamOf.get(state.teams[t].team);
+  const input = h("input", { id: `team-${t}`, value: state.teams[t].team, list: "teams", autocomplete: "off",
+    placeholder: t ? "Tim merah" : "Tim biru", "aria-label": t ? "Tim merah" : "Tim biru",
+    onfocus: event => event.target.select(), 
+    // Ditunda agar Tab selesai memindahkan fokus sebelum papan digambar ulang.
+    onchange: event => setTimeout(setTeam, 0, t, event.target.value) });
+  const win = analysis && Math.round(analysis.win * 100);
+  return h("section", { className: `cell head ${SIDES[t]}` },
+    h("div", { className: "name" }, input, analysis && h("div", { className: "odds" }, `${t ? 100 - win : win}%`, h("small", {}, "menang"))),
+    !info ? h("p", {}, "Ketik nama tim, lalu pilih dari daftar") : h("div", { className: "about" }, info.recent < 10 ? h("p", { className: "few" }, `Data sedikit: ${info.recent} game dalam 60 hari terakhir. Saran lebih mengikuti meta.`)
+      : h("p", {}, `${info.games} game, terakhir ${shortDate(info.last)}${info.coach ? `. Coach ${info.coach}` : ""}`),
+      h("button", { type: "button", className: "more", id: `top-${t}`, onclick: () => openTop(t, null) }, "Hero andalan")));
+}
+
+function bansCell(t) {
+  const bans = state.teams[t].bans;
+  return h("section", { className: `cell bans ${SIDES[t]}` },
+    h("div", { className: "own" }, [0, 1, 2, 3, 4].map(i =>
+      slotButton(t, "bans", i, bans[i], `Ban ${i + 1}`))),
+    tipList(t, "bans"));
+}
+
+function laneCell(t, lane) {
+  const team = state.teams[t], i = LANES.indexOf(lane), hero = team.picks[lane];
+  const roster = teamOf.get(team.team).roster;
+  const select = h("select", { id: `player-${t}-${lane}`, "aria-label": `Player ${LANE_NAMES[lane]} ${team.team}`,
+    onchange: event => commit(() => { team.players[i] = event.target.value; }) },
+    roster.map(p => h("option", { value: p.id }, p.name)), h("option", { value: "" }, "Player lain"));
+  select.value = roster.some(p => p.id === team.players[i]) ? team.players[i] : "";
+  return h("section", { className: `cell lane ${SIDES[t]}` },
+    h("div", { className: "own" },
+      h("div", { className: "who" }, select, h("button", { type: "button", className: "more icon", id: `top-${t}-${lane}`,
+        disabled: !select.value, title: "Hero andalan", "aria-label": `Hero andalan player ${LANE_NAMES[lane]} ${team.team}`,
+        onclick: () => openTop(t, lane) }, barsIcon())),
+      slotButton(t, "picks", lane, hero, "Pilih hero")),
+    hero ? h("div", { className: `picked${justPicked === `${t}${lane}` ? " new" : ""}`, "aria-hidden": "true" }, hero) : tipList(t, "picks", lane));
+}
+
+const signed = x => x.toLocaleString("id-ID", { signDisplay: "always", minimumFractionDigits: 1 });
+const sides = p => { const blue = Math.round(p * 100); return [blue, 100 - blue].map(x => ({ text: `${x}%`, width: x })); };
+
+// Satu baris analisa: nilai biru, nama aspek di tengah, nilai merah.
+function aspect(name, [blue, red]) {
+  const cell = (side, value) => {
+    const bar = h("i");
+    bar.style.width = `${value.width ?? 0}%`;
+    return h("div", { className: `cell aspect ${side}` }, bar, h("span", {}, value.text));
+  };
+  return [h("div", { className: "spine small" }, name), cell("blue", blue), cell("red", red)];
+}
+
+const group = (title, note) => h("p", { className: "group" }, h("b", {}, title), ` ${note}`);
+
+// Nilai pasangan hero dalam simpangan baku; selisih kecil tidak berarti apa-apa.
+function better(value) {
+  if (Math.abs(value) < 0.5) return [{ text: "setara" }, { text: "setara" }];
+  const good = { text: "lebih baik", width: Math.min(Math.abs(value) / 3, 1) * 100 };
+  return value > 0 ? [good, { text: "" }] : [{ text: "" }, good];
+}
+
+function summary(a) {
+  const best = a.draft > 0.5 ? 0 : 1;
+  const chance = t => Math.round((t ? 1 - a.draft : a.draft) * 100);
+  const title = a.verdict === "seimbang" ? ["Kedua draft seimbang"]
+    : ["Draft ", teamName(best), a.verdict === "jelas" ? " lebih kuat" : " sedikit lebih kuat"];
+  const early = a.phases.early - a.draft;
+  const heroes = a.key.flatMap((k, i) => [i ? ", " : "", `${k.hero} ${signed(k.points)} poin (`, teamName(k.team), ")"]);
+  return h("section", { className: "summary" }, h("h2", {}, ...title),
+    h("p", {}, "Paling berpengaruh pada peluang menang: ", ...heroes, "."),
+    Math.abs(early) >= 0.02 && h("p", {}, "Game yang selesai di bawah 13 menit lebih menguntungkan ", teamName(early > 0 ? 0 : 1), "."),
+    h("p", {}, `Dari kekuatan tim saja, peluang menangnya ${sides(a.team).map(x => x.text).join(" banding ")}.`));
+}
+
+function analysisRows(a) {
+  const levels = pair => pair.map(x => ({ text: x.level, width: x.rank * 100 }));
+  const experience = a.experience.map(list => {
+    const known = list.filter(n => n !== null);
+    const mean = known.length ? Math.round(known.reduce((x, y) => x + y) / known.length) : null;
+    return { text: mean === null ? "tidak diketahui" : `rata-rata ${mean} game`, width: Math.min((mean ?? 0) / 40, 1) * 100 };
+  });
+  return [
+    summary(a),
+    group("Dari hasil match.", "Sudah diuji pada game yang tidak dipakai melatih."),
+    ...aspect("Menang", sides(a.win)), ...aspect("Draft saja", sides(a.draft)), ...aspect("Early", sides(a.phases.early)),
+    group("Dari hasil match, bukti lemah.", "Belum terbukti membantu menebak pemenang, jadi tidak ikut menentukan kesimpulan."),
+    ...aspect("Mid", sides(a.phases.mid)), ...aspect("Late", sides(a.phases.late)),
+    ...aspect("Sinergi", better(a.synergy)), ...aspect("Counter", better(a.counter)), ...aspect("Pengalaman", experience),
+    group("Rubrik.", "Dari role dan specialty hero, dibanding draft turnamen lain. Bukan hasil match."),
+    ...aspect("Objective", levels(a.rubric.objective)), ...aspect("Teamfight", levels(a.rubric.teamfight)),
+    ...aspect("Pick-off", levels(a.rubric.pickoff)), ...aspect("Frontline", levels(a.rubric.frontline)),
+    ...aspect("Damage", a.magic.map(n => ({ text: n === 5 ? "semua magic" : n === 0 ? "semua fisik" : `${5 - n} fisik, ${n} magic` }))),
+  ];
+}
+
+function barsIcon() {
+  const svg = document.createElementNS("http://www.w3.org/2000/svg", "svg");
+  for (const [key, value] of Object.entries({ viewBox: "0 0 14 12", width: 14, height: 12, "aria-hidden": "true" })) svg.setAttribute(key, value);
+  const path = document.createElementNS("http://www.w3.org/2000/svg", "path");
+  path.setAttribute("d", "M0 0h14v3H0zM0 4.5h9v3H0zM0 9h5v3H0z");
+  path.setAttribute("fill", "currentColor");
+  svg.append(path);
+  return svg;
+}
+
+// ---------- hero andalan ----------
+
+let view = null; // {t, player: lane atau null untuk tim, lane: saringan role, recent}
+
+function openTop(t, player) {
+  view = { t, player, lane: null, recent: true };
+  $("top").className = `top ${SIDES[t]}`;
+  $("top").replaceChildren();
+  $("top").showModal();
+  loadTop();
+}
+
+async function loadTop(change = {}) {
+  const mine = view = { ...view, ...change };
+  const team = state.teams[mine.t];
+  const query = new URLSearchParams({ recent: mine.recent });
+  if (mine.player) query.set("player", team.players[LANES.indexOf(mine.player)]);
+  else {
+    query.set("team", team.team);
+    if (mine.lane) query.set("lane", mine.lane);
+  }
+  let data = null;
+  try {
+    const response = await fetch(`/api/most-picked?${query}`);
+    if (response.ok) data = await response.json();
+  } catch { /* ditangani di bawah */ }
+  if (view === mine) renderTop(data);
+}
+
+function renderTop(data) {
+  const { t, player, lane, recent } = view;
+  const team = state.teams[t], roster = teamOf.get(team.team).roster;
+  const nameOf = l => roster.find(p => p.id === team.players[LANES.indexOf(l)])?.name;
+  const choice = (id, text, pressed, change, disabled = false) => h("button", { type: "button", id: `choice-${id}`, disabled,
+    "aria-pressed": String(pressed), onclick: () => loadTop(change) }, text);
+  const gone = hero => {
+    const banned = state.teams.some(x => x.bans.includes(hero));
+    const owner = state.teams.findIndex(x => Object.values(x.picks).includes(hero));
+    return banned ? "di-ban" : owner === t ? "sudah di-pick" : owner >= 0 ? "di-pick lawan" : "";
+  };
+  const left = data?.heroes.filter(x => !gone(x.hero)).length;
+  const title = player ? [nameOf(player)] : [teamName(t)];
+  const note = !data ? "" : `${data.games} game${data.teams.length > 1 ? `, di tim: ${data.teams.join(", ")}` : ""}`
+    + (data.heroes.length && left < data.heroes.length ? `. ${left} dari ${data.heroes.length} hero ini masih tersedia` : "");
+  const most = data?.heroes[0]?.games;
+
+  const body = !data ? h("p", { className: "empty" }, "Daftar gagal dimuat. Pastikan mlbb.app masih berjalan, lalu buka lagi.")
+    : !data.heroes.length ? h("p", { className: "empty" }, recent ? "Tidak ada game dalam 60 hari terakhir. Pilih \"Sejak 2025\" untuk melihat semuanya." : "Tidak ada game di data.")
+    : h("table", {}, h("thead", {}, h("tr", {}, ["Hero", "Role", "Game", "Menang"].map(x => h("th", { scope: "col" }, x)), h("th", { scope: "col", className: "last" }, "Terakhir"))),
+      h("tbody", {}, data.heroes.map(x => {
+        const bar = h("i"), status = gone(x.hero);
+        bar.style.width = `${x.games / most * 100}%`;
+        return h("tr", { className: status ? "gone" : "" },
+          h("td", {}, h("span", {}, x.hero), status && h("small", {}, status)),
+          h("td", {}, LANE_NAMES[x.lane]),
+          h("td", { className: "count" }, bar, h("span", {}, `${x.games} (${percent(x.games / data.games)})`)),
+          // Di bawah 5 game, persentase menang menyesatkan.
+          h("td", {}, x.games < 5 ? `${x.wins} dari ${x.games}` : percent(x.wins / x.games)),
+          h("td", { className: "last" }, shortDate(x.last)));
+      })));
+
+  const focused = document.activeElement?.id;
+  $("top").replaceChildren(h("div", {},
+    h("header", {}, h("div", {}, h("h2", { id: "top-title" }, "Hero andalan ", ...title), h("p", { "aria-live": "polite" }, note)),
+      h("button", { type: "button", className: "close", onclick: () => $("top").close() }, "Tutup")),
+    h("div", { className: "choices", role: "group", "aria-label": "Tim atau player" },
+      choice("team", "Tim", !player, { player: null, lane: null }),
+      LANES.map(l => choice(l, nameOf(l) ?? "Player lain", player === l, { player: l, lane: null }, !nameOf(l)))),
+    h("div", { className: "choices", role: "group", "aria-label": "Periode dan role" },
+      choice("recent", "60 hari terakhir", recent, { recent: true }), choice("all", "Sejak 2025", !recent, { recent: false }),
+      !player && [null, ...LANES].map(l => choice(`lane-${l}`, l ? LANE_NAMES[l] : "Semua role", lane === l, { lane: l }))),
+    body));
+  $(focused)?.focus();
+}
+
+function renderBoard() {
+  const wins = [0, 1].map(t => state.previous.filter(g => g.winner === t).length);
+  const rows = [h("div", { className: "spine" }, h("div", { className: "score" },
+    h("small", {}, `Game ${state.previous.length + 1}`), `${wins[0]} : ${wins[1]}`)), headCell(0), headCell(1)];
+  if (ready()) {
+    rows.push(h("div", { className: "spine" }, "Ban"), bansCell(0), bansCell(1));
+    for (const lane of LANES) rows.push(h("div", { className: "spine" }, LANE_NAMES[lane]), laneCell(0, lane), laneCell(1, lane));
+    if (full() && analysis?.complete) rows.push(...analysisRows(analysis));
+  } else rows.push(h("p", { className: "hint" }, "Pilih dua tim untuk melihat hero yang paling mungkin mereka ban dan pick."));
+  $("board").replaceChildren(...rows);
+  $("board").classList.toggle("stale", stale);
+  $("board").classList.toggle("done", ready() && full());
+  justPicked = null;
+}
+
+function renderPool() {
+  const now = ready() ? turn() : null;
+  const current = chosen && (chosen.kind === "bans" ? state.teams[chosen.t].bans[chosen.key] : state.teams[chosen.t].picks[chosen.key]);
+  const title = !ready() ? ["Pilih dua tim dulu"] : !now ? ["Draft selesai"]
+    : [now.kind === "bans" ? `Ban ${now.key + 1} ` : `Pick ${now.key ? LANE_NAMES[now.key] : Object.keys(state.teams[now.t].picks).length + 1} `, teamName(now.t)];
+  const note = current ? `${current} sudah di slot ini. Pilih hero lain untuk mengganti.`
+    : now?.kind === "picks" && !now.key ? "Role otomatis, atau klik slotnya dulu."
+    : now ? "Klik saran, atau cari hero."
+    : ready() ? "Siapa yang menang? Hasilnya dipakai untuk saran game berikutnya." : "";
+  $("now").replaceChildren(h("h2", {}, ...title), h("p", {}, note));
+
+  const query = $("search").value.trim().toLowerCase();
+  const plain = name => name.toLowerCase().replace(/[^a-z0-9]/g, "");
+  const wanted = plain(query), used = usedHeroes();
+  const starts = hero => plain(hero.name).startsWith(wanted) ? 0 : 1;
+  const matches = options.heroes.filter(hero => plain(hero.name).includes(wanted));
+  if (wanted) matches.sort((a, b) => starts(a) - starts(b));
+  const first = wanted && matches.find(hero => !used.has(hero.name));
+  $("heroes").replaceChildren(...matches.map(hero => h("li", {}, h("button", { type: "button", title: hero.name,
+    className: `hero${hero === first ? " first" : ""}${used.has(hero.name) ? " used" : ""}`, disabled: !now || used.has(hero.name),
+    onclick: () => choose(hero.name) }, hero.name))),
+    ...(matches.length ? [] : [h("li", { className: "none" }, `Tidak ada hero bernama "${query}".`)]));
+  $("search").onkeydown = event => {
+    if (event.key === "Enter" && first) { event.preventDefault(); choose(first.name); }
+  };
+
+  const button = (text, onclick, props = {}) => h("button", { type: "button", onclick, ...props }, ...[text].flat());
+  const started = usedHeroes().size > 0;
+  const actions = [];
+  if (current) {
+    actions.push(button(`Hapus ${current}`, () => remove(chosen), { className: "main" }));
+    if (chosen.kind === "picks") for (const lane of LANES) if (lane !== chosen.key)
+      actions.push(button(`Pindah ke ${LANE_NAMES[lane]}`, () => moveLane(chosen, lane)));
+  } else {
+    if (ready() && full() && state.previous.length < 6) for (const t of [0, 1])
+      actions.push(button([teamName(t), " menang"], () => finishGame(t), { className: "main" }));
+    actions.push(button("Urungkan", undoLast, { id: "undo", disabled: !undo.length }),
+      button("Tukar side", swapSides, { id: "swap", disabled: !ready() }),
+      button("Kosongkan draft", () => commit(clearDraft), { id: "clear", disabled: !started }),
+      button("Seri baru", () => commit(() => { state.previous = []; clearDraft(); }), { id: "series", disabled: !state.previous.length }));
+  }
+  $("actions").replaceChildren(...actions);
+}
+
+function render() {
+  const focused = document.activeElement?.id;
+  renderBoard();
+  renderPool();
+  if (focused && document.activeElement?.id !== focused) $(focused)?.focus({ preventScroll: true });
+}
+
+function choose(hero) {
+  $("search").value = "";
+  place(hero, turn());
+}
+
+// Di layar sentuh, fokus otomatis akan membuka keyboard dan menutupi papan.
+function focusSearch() {
+  if (matchMedia("(hover: hover)").matches) $("search").focus({ preventScroll: true });
+}
+
+$("search").addEventListener("input", renderPool);
+$("top").addEventListener("click", event => { if (event.target === $("top")) $("top").close(); });
+document.addEventListener("keydown", event => {
+  if ($("top").open) return; // dialog punya tombolnya sendiri
+  const typing = event.target.matches("input, select");
+  if ((event.metaKey || event.ctrlKey) && event.key.toLowerCase() === "z" && !event.shiftKey) {
+    if (typing && event.target.id !== "search" || $("search").value) return;
+    event.preventDefault();
+    undoLast();
+  } else if (event.key === "Escape") {
+    $("search").value = "";
+    chosen = null;
+    render();
+  } else if (!typing && /^[a-z]$/i.test(event.key) && !event.metaKey && !event.ctrlKey && !event.altKey) {
+    $("search").focus();
+  }
+});
+
+function restore() {
+  try {
+    const saved = JSON.parse(localStorage.getItem(STORE));
+    const heroes = [...saved.teams.flatMap(t => [...Object.values(t.picks), ...t.bans]),
+      ...saved.previous.flatMap(g => [...g.picks.flat(), ...g.bans.flat()])];
+    if (saved.teams.length === 2 && saved.teams.every(t => !t.team || teamOf.has(t.team)) && heroes.every(x => laneOrder.has(x))) state = saved;
+  } catch { /* belum ada draft tersimpan, atau bentuknya sudah berubah */ }
+}
+
+async function start() {
+  try {
+    options = await (await fetch("/api/options")).json();
+  } catch {
+    return showError("Data tim gagal dimuat. Pastikan mlbb.app berjalan, lalu muat ulang halaman.");
+  }
+  teamOf = new Map(options.teams.map(t => [t.team, t]));
+  laneOrder = new Map(options.heroes.map(x => [x.name, x.lanes]));
+  $("teams").replaceChildren(...options.teams.map(t => h("option", { value: t.team }, `${t.games} game, terakhir ${shortDate(t.last)}`)));
+  $("source").replaceChildren("Data sampai ", shortDate(options.until), " dari ",
+    h("a", { href: "https://liquipedia.net/mobilelegends/Main_Page", target: "_blank", rel: "noreferrer" }, "Liquipedia"), " (",
+    h("a", { href: "https://creativecommons.org/licenses/by-sa/3.0/", target: "_blank", rel: "noreferrer" }, "CC-BY-SA 3.0"),
+    "). Persentase hero menunjukkan kebiasaan, bukan pilihan terbaik.");
+  restore();
+  render();
+  refresh();
+}
+start();
+</script>
+</body>
+</html>

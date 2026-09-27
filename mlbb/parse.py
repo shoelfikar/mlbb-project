@@ -18,6 +18,7 @@ LANE_NAMES = {"exp": "exp", "jgl": "jungle", "jg": "jungle", "jungle": "jungle",
               "mid": "mid", "gold": "gold", "roam": "roam", "roamer": "roam"}
 GAMES = Path("data/games.csv")
 ROSTERS = Path("data/rosters.csv")
+HERO_INFO = Path("data/heroes.csv")
 
 # Nama lama atau ejaan lain -> nama yang dipakai di seluruh data (dari redirect Liquipedia dan roster turnamen).
 TEAM_ALIASES = {
@@ -93,6 +94,8 @@ def team_key(name):
 
 
 def player_key(name, link=""):
+    # link=false di wiki: player ini tidak punya halaman, dan bukan pemilik halaman bernama sama.
+    link = f"{name} (tanpa halaman)" if link.lower() == "false" else link
     return " ".join((link or name).replace("_", " ").lower().split())
 
 
@@ -111,11 +114,19 @@ def parse_date(raw):
 
 # ---------- roster ----------
 
-def person(team, name, link, role, starter):
+# Tim yang mengambil alih lineup tim lain di tengah turnamen (dari catatan di wiki).
+# Daftar pemain di wiki berisi lineup baru; sebelum tanggal ini mereka memakai lineup berstatus "former".
+TAKEOVERS = {
+    "team yandex": ("BetBoom Rise of Legends/Season 10", "2026-08-27"),
+    "cyberhero": ("BetBoom Rise of Legends/Season 10", "2026-07-29"),
+}
+
+
+def person(team, name, link, role, starter, former=False):
     """`role` bisa berupa "roam, captain"; bagian pertama yang berupa lane menang."""
     role = next((LANE_NAMES[r.strip()] for r in role.split(",") if r.strip() in LANE_NAMES), role)
     return {"team": team, "player": player_key(name, link), "name": name, "role": role,
-            "starter": starter and role in LANES}
+            "starter": starter and role in LANES, "former": former}
 
 
 def parse_team_card(card):
@@ -147,7 +158,7 @@ def parse_participant(opponent):
             if not role and starters < 5:
                 role = LANES[starters]
             starters += 1
-        rows.append(person(team, name, value(p, "link"), role, starter))
+        rows.append(person(team, name, value(p, "link"), role, starter, value(p, "status") == "former"))
     return rows
 
 
@@ -161,13 +172,15 @@ def parse_rosters(code):
     return rows
 
 
-def lineup_of(roster, team):
-    """role -> player untuk pemain utama, plus coach."""
+def lineup_of(roster, team, former=False):
+    """role -> player untuk pemain utama, plus coach. `former` memilih lineup sebelum diganti."""
     rows = [r for r in roster if r["team"] == team]
     players = {}
     for r in rows:
-        if r["starter"]:
+        if r["starter"] and not former:
             players.setdefault(r["role"], r["player"])
+        elif r["starter"] and r["former"]:
+            players[r["role"]] = r["player"]  # pemain yang keluar lebih dulu ditulis lebih atas
     coaches = [r["player"] for r in rows if "coach" in r["role"]]
     head = [r["player"] for r in rows if r["role"] == "head coach"]
     return players, (head or coaches or [""])[0]
@@ -201,7 +214,9 @@ def parse_matches(code, heroes, roster, page, stats):
         teams = []
         for n in (1, 2):
             team, swaps = opponent_of(match, n)
-            players, coach = lineup_of(roster, team)
+            root, taken_over = TAKEOVERS.get(team, ("", ""))
+            former = bool(root) and page.startswith(root) and parse_date(raw_date) < taken_over
+            players, coach = lineup_of(roster, team, former)
             for incoming, outgoing in swaps:
                 incoming, outgoing = by_name.get(incoming, incoming), by_name.get(outgoing, outgoing)
                 lane = next((l for l, p in players.items() if p == outgoing), None)
@@ -209,6 +224,9 @@ def parse_matches(code, heroes, roster, page, stats):
                     players[lane] = incoming
                 else:
                     stats["substitusi tidak cocok roster"] += 1
+            # Wiki kadang menulis satu player di dua role; yang kedua dianggap tidak diketahui.
+            seen = [players.get(lane) for lane in LANES]
+            players = {lane: p for i, (lane, p) in enumerate(zip(LANES, seen)) if p and p not in seen[:i]}
             teams.append((team, players, coach))
         for param in match.params:
             number = re.fullmatch(r"map(\d+)", str(param.name).strip())
@@ -222,7 +240,8 @@ def parse_matches(code, heroes, roster, page, stats):
                 continue
             row = {"page": page, "match": index, "game": int(number.group(1)), "date": parse_date(raw_date),
                    "side1": value(game, "team1side").lower(), "winner": value(game, "winner"),
-                   "mvp": value(match, "mvp")}
+                   "mvp": value(match, "mvp"),
+                   "minutes": parse_length(value(game, "length"))}
             for t, (team, players, coach) in enumerate(teams, 1):
                 row[f"team{t}"], row[f"coach{t}"] = team, coach
                 for i, lane in enumerate(LANES, 1):
@@ -232,6 +251,25 @@ def parse_matches(code, heroes, roster, page, stats):
                     row[f"t{t}_ban{i}"] = heroes.resolve(value(game, f"t{t}b{i}"))
             rows.append(row)
     return rows
+
+
+def parse_length(raw):
+    """"13:07" -> menit; "" jika kosong, default, atau salah ketik."""
+    match = re.fullmatch(r"(\d{1,2})[:.;]([0-5]\d)", raw)
+    minutes = int(match[1]) + int(match[2]) / 60 if match else 0
+    return round(minutes, 2) if minutes >= 4 else ""
+
+
+def parse_hero(name, text):
+    """Atribut hero dari infobox, plus jumlah sebutan tiap jenis damage di deskripsi skill."""
+    info = templates(parse_wiki(text), "infobox hero")
+    if not info:
+        return None
+    roles = [r.strip().lower() for key in ("primaryrole", "secondaryrole") for r in [value(info[0], key)] if r]
+    specialties = [s for n in ("", 1, 2, 3) for s in [value(info[0], f"specialty{n}").lower()] if s]
+    return {"hero": name, "roles": "|".join(roles), "specialties": "|".join(specialties),
+            "hp": value(info[0], "hp"), "physical": len(re.findall("physical damage", text, re.I)),
+            "magic": len(re.findall("magic damage", text, re.I))}
 
 
 def problems(row):
@@ -294,6 +332,10 @@ def main():
     for root, rows in rosters.items():
         separate_women(root, rows, ["team"])
     pd.DataFrame([{"root": root, **r} for root, rows in rosters.items() for r in rows]).to_csv(ROSTERS, index=False)
+    info = {name: parse_hero(name, read_page(name) or "") for name in sorted(set(heroes.aliases.values()))}
+    pd.DataFrame([row for row in info.values() if row]).to_csv(HERO_INFO, index=False)
+    if missing := [name for name, row in info.items() if not row]:
+        print("Hero tanpa halaman atribut:", ", ".join(missing))
     print(f"{len(games)} game dari {games.root.nunique()} turnamen -> {GAMES}")
     print("Tidak dipakai:", dict(dropped) or "tidak ada")
     print("Catatan:", dict(stats))
@@ -304,6 +346,10 @@ def main():
         print("Tim tanpa roster, mungkin ejaan baru untuk TEAM_ALIASES:")
         for (root, team), count in unknown.most_common():
             print(f"  {team} ({count} game) di {root}")
+    picks = pd.concat([games[["date", f"team{t}", f"t{t}_{lane}_player"]].set_axis(["date", "team", "player"], axis=1)
+                       for t in "12" for lane in LANES]).query("player != ''").drop_duplicates()
+    if clashes := sorted(set(picks[picks.duplicated(["date", "player"])].player)):
+        print("Player di dua tim pada hari yang sama; cek roster, TAKEOVERS, atau nama kembar:", ", ".join(clashes))
 
 
 if __name__ == "__main__":
