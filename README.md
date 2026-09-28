@@ -87,6 +87,19 @@ The switch above the bans chooses what the suggestions show. "Kebiasaan" (habits
 
 In the test period, teams that picked more of the top 3 recommendations than their opponent won 58% of those games, while team strength alone predicted 52%. This is a relationship, not proof that the hero caused the win, and the gain from one hero is small, usually under 3 points. The recommendations do not look at synergy or counters.
 
+### Saved predictions
+
+"Simpan prediksi" (save prediction) keeps a prediction so it can be compared with the real result later. The button appears at two stages:
+
+- **While the draft is empty:** pick suggestions, ban suggestions, and the win chance.
+- **After 10 picks:** the win chance and the full draft.
+
+Once the match is on Liquipedia, repeat the `fetch`, `parse`, and `train` steps and restart the board. "Catatan" (records) then shows how many actual picks and bans were suggested, and how often the favored team won. No results need to be entered by hand.
+
+- A record is not scored if the model may already have seen that match, or if its heroes differ from Liquipedia. The list shows the reason.
+- Liquipedia only gives the match date. Records saved on that same day are scored, but marked, because they may not have been saved before the match.
+- Records are stored in `records/predictions.jsonl` on your computer. Unlike `data/`, this file cannot be rebuilt.
+
 ### Most picked heroes
 
 ![Most picked heroes of a team, with game counts, wins, and the heroes that are no longer available](docs/hero-andalan.jpg)
@@ -163,6 +176,7 @@ Liquipedia API -> fetch -> parse -> features -> model -> predict -> app
 | [`predict.py`](mlbb/predict.py) | Turns a draft state into percentages |
 | [`analysis.py`](mlbb/analysis.py) | Computes win chances, draft strength, and the rubric |
 | [`recommend.py`](mlbb/recommend.py) | Ranks picks and bans by their estimated effect on the win chance |
+| [`records.py`](mlbb/records.py) | Saves predictions and scores them once the results are known |
 | [`stats.py`](mlbb/stats.py) | Counts the most picked heroes of players and teams |
 | [`app.py`](mlbb/app.py) | Draft board in the browser, for your own computer only |
 
