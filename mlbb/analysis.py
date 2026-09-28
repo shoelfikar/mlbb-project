@@ -101,14 +101,20 @@ def age_of(days, now):
     return (now - days) / np.timedelta64(1, "D")
 
 
-def forward(matches, x, only=slice(None)):
-    """Chance that team 1 wins; each month is predicted by a model trained on the months before it."""
-    p = np.full(len(x), np.nan)
+def monthly_fits(matches, x):
+    """Yield (games of a month, coefficients trained on the months before it)."""
     for month in np.unique(matches.month):
         train, test = matches.month < month, matches.month == month
         if month >= FORWARD_FROM and train.any() and matches.won[train].any() and not matches.won[train].all():
             coef, _ = fit(x[train], matches.won[train], age_of(matches.day[train], matches.day[test].min()))
-            p[test] = sigmoid(x[test][:, only] @ coef[only])
+            yield test, coef
+
+
+def forward(matches, x, only=slice(None)):
+    """Chance that team 1 wins; each month is predicted by a model trained on the months before it."""
+    p = np.full(len(x), np.nan)
+    for test, coef in monthly_fits(matches, x):
+        p[test] = sigmoid(x[test][:, only] @ coef[only])
     return p
 
 

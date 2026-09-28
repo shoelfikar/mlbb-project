@@ -76,6 +76,17 @@ The board and the command line messages are in Indonesian. The labels you need a
 
 The role of a pick is guessed from how the hero is usually played. If it is wrong, click the slot and choose "Pindah ke" (move to). Ctrl+Z or Cmd+Z undoes the last step. The draft is saved in your browser, so reloading the page is safe.
 
+### Recommendations
+
+![Draft board showing recommended picks and bans with their estimated gain in win chance](docs/rekomendasi.jpg)
+
+The switch above the bans chooses what the suggestions show. "Kebiasaan" (habits) is how likely a team is to ban or pick a hero. "Rekomendasi" (recommendations) is what would help the team most:
+
+- **Picks** show the estimated gain in win chance, in percentage points, compared with what that player usually picks in the role. Only heroes with at least a 5% chance of being used are listed.
+- **Bans** show how much the opponent would lose without that hero. They are marked "bukti lemah" (weak evidence), because teams that followed them did not win more often in the tests.
+
+In the test period, teams that picked more of the top 3 recommendations than their opponent won 58% of those games, while team strength alone predicted 52%. This is a relationship, not proof that the hero caused the win, and the gain from one hero is small, usually under 3 points. The recommendations do not look at synergy or counters.
+
 ### Most picked heroes
 
 ![Most picked heroes of a team, with game counts, wins, and the heroes that are no longer available](docs/hero-andalan.jpg)
@@ -151,6 +162,7 @@ Liquipedia API -> fetch -> parse -> features -> model -> predict -> app
 | [`train.py`](mlbb/train.py) | Evaluates and trains the final model |
 | [`predict.py`](mlbb/predict.py) | Turns a draft state into percentages |
 | [`analysis.py`](mlbb/analysis.py) | Computes win chances, draft strength, and the rubric |
+| [`recommend.py`](mlbb/recommend.py) | Ranks picks and bans by their estimated effect on the win chance |
 | [`stats.py`](mlbb/stats.py) | Counts the most picked heroes of players and teams |
 | [`app.py`](mlbb/app.py) | Draft board in the browser, for your own computer only |
 
@@ -160,7 +172,7 @@ Run the tests with `uv run pytest`.
 
 - **Pick order is unknown.** Liquipedia records picks by role, not by turn, so first picks cannot be predicted.
 - **Lineups are derived from rosters** and recorded substitutions, because the players of each game are not listed. Some may be wrong.
-- **Suggested heroes are habits, not the best choices.** The percentage shows how likely a hero is to be picked, not how good it is.
+- **Habit percentages are not advice.** They show how likely a hero is to be picked, not how good it is. For that, use the recommendations.
 
 ## License
 
