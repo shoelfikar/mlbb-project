@@ -55,7 +55,7 @@ h1, h2, p { margin: 0; }
 .head .few { color: var(--ink); font-weight: 600; }
 .red.head, .red.head input { text-align: right; }
 .score { font: 600 26px/1 var(--condensed); font-variant-numeric: tabular-nums; }
-.score small { display: block; margin-bottom: 4px; font: 600 13px/1.2 "Avenir Next", "Segoe UI", system-ui, sans-serif; }
+.score small { color: inherit; display: block; margin-bottom: 4px; font: 600 13px/1.2 "Avenir Next", "Segoe UI", system-ui, sans-serif; }
 
 .lane, .bans { display: grid; grid-template-columns: 148px minmax(0, 1fr); gap: 10px; }
 .red.lane, .red.bans { grid-template-columns: minmax(0, 1fr) 148px; }
@@ -115,6 +115,15 @@ h1, h2, p { margin: 0; }
 .aspect span { position: relative; }
 .spine.small { font-size: 12px; }
 .stale .aspect, .stale .summary { opacity: .45; }
+
+/* Habit or recommendation: one switch for the whole board, so the two lists are never mixed. */
+.mode { --side: var(--ink); grid-column: 1 / -1; display: flex; flex-wrap: wrap; gap: 6px 14px; align-items: center; justify-content: center;
+  padding: 8px 10px; background: #fff; border-bottom: 1px solid #d5dbe8; font-size: 13px; color: var(--muted); text-align: center; }
+.mode .choices { margin: 0; color: var(--ink); }
+.tip.gain b { width: 40px; }
+.no-tip { padding: 0 4px; font-size: 13px; line-height: var(--row); color: var(--muted); }
+.blue .no-tip { text-align: right; }
+.spine small { font-size: 12px; font-weight: 400; color: var(--muted); }
 
 .hint { grid-column: 1 / -1; padding: 28px 24px; background: #fff; text-align: center; }
 
@@ -239,6 +248,7 @@ const SIDES = ["blue", "red"];
 const ORDER = [["bans", [0, 1, 0, 1, 0, 1]], ["picks", [0, 1, 1, 0, 0, 1]], ["bans", [1, 0, 1, 0]], ["picks", [1, 0, 0, 1]]]
   .flatMap(([kind, turns]) => turns.map(t => ({ kind, t })));
 const BAR_FULL = 0.5; // probability that fills the whole bar
+const GAIN_FULL = 5; // points that fill the whole bar
 const STORE = "mlbb-draft";
 const $ = id => document.getElementById(id);
 
@@ -250,6 +260,7 @@ let undo = [];
 let chosen = null;   // clicked slot: {t, kind, key}; key = lane or ban number
 let tips = null;     // latest server response
 let analysis = null;
+let advice = false;  // show recommendations instead of habits
 let stale = false;
 let justPicked = null;
 let request = null;
@@ -398,16 +409,20 @@ const showError = text => { $("error").textContent = text; };
 
 function tipList(t, kind, key) {
   const used = usedHeroes();
-  const list = (kind === "bans" ? tips?.[t].bans : tips?.[t].picks[key]) ?? [];
-  const label = kind === "bans" ? "Saran ban" : `Saran ${LANE_NAMES[key]}`;
-  return h("ol", { className: "tips", "aria-label": `${label} ${state.teams[t].team}` }, list.filter(tip => !used.has(tip.hero)).map(tip => {
+  const source = advice ? tips?.[t].recommend : tips?.[t];
+  const list = ((kind === "bans" ? source?.bans : source?.picks[key]) ?? []).filter(tip => !used.has(tip.hero));
+  const label = `${advice ? "Rekomendasi" : "Saran"} ${kind === "bans" ? "ban" : LANE_NAMES[key]}`;
+  const open = kind === "picks" || state.teams[t].bans.length < 5;
+  return h("ol", { className: "tips", "aria-label": `${label} ${state.teams[t].team}` }, list.map(tip => {
     const bar = h("i");
-    bar.style.width = `${Math.min(tip.p / BAR_FULL, 1) * 100}%`;
-    return h("li", {}, h("button", { className: "tip", type: "button", title: `${tip.hero} ${percent(tip.p)}`,
-      "aria-label": `${kind === "bans" ? "Ban" : "Pick"} ${tip.hero}, peluang ${percent(tip.p)}`,
+    bar.style.width = `${Math.min(advice ? tip.points / GAIN_FULL : tip.p / BAR_FULL, 1) * 100}%`;
+    const value = advice ? signed(tip.points) : percent(tip.p);
+    const detail = !advice ? `peluang ${value}` : `${value} poin${tip.p ? `, peluang dipakai ${percent(tip.p)}` : ""}`;
+    return h("li", {}, h("button", { className: `tip${advice ? " gain" : ""}`, type: "button", title: `${tip.hero}, ${detail}`,
+      "aria-label": `${kind === "bans" ? "Ban" : "Pick"} ${tip.hero}, ${detail}`,
       onclick: () => place(tip.hero, { t, kind, key: kind === "bans" ? state.teams[t].bans.length : key }) },
-      bar, h("b", {}, percent(tip.p)), h("span", {}, tip.hero)));
-  }));
+      bar, h("b", {}, value), h("span", {}, tip.hero)));
+  }), advice && tips && open && !list.length && h("li", { className: "no-tip" }, "Tidak ada yang menonjol"));
 }
 
 function slotButton(t, kind, key, hero, text) {
@@ -434,6 +449,15 @@ function headCell(t) {
     !info ? h("p", {}, "Ketik nama tim, lalu pilih dari daftar") : h("div", { className: "about" }, info.recent < 10 ? h("p", { className: "few" }, `Data sedikit: ${info.recent} game dalam 60 hari terakhir. Saran lebih mengikuti meta.`)
       : h("p", {}, `${info.games} game, terakhir ${shortDate(info.last)}${info.coach ? `. Coach ${info.coach}` : ""}`),
       h("button", { type: "button", className: "more", id: `top-${t}`, onclick: () => openTop(t, null) }, "Hero andalan")));
+}
+
+function modeRow() {
+  const choice = (id, text, value) => h("button", { type: "button", id: `mode-${id}`, "aria-pressed": String(advice === value),
+    onclick: () => { advice = value; render(); } }, text);
+  return h("div", { className: "mode" },
+    h("div", { className: "choices", role: "group", "aria-label": "Isi saran" }, choice("habit", "Kebiasaan", false), choice("advice", "Rekomendasi", true)),
+    h("p", { "aria-live": "polite" }, advice ? "Perkiraan tambahan poin peluang menang dibanding pilihan biasa. Ban masih bukti lemah."
+      : "Peluang tim ini akan mem-ban atau memakai hero itu."));
 }
 
 function bansCell(t) {
@@ -606,7 +630,8 @@ function renderBoard() {
   const rows = [h("div", { className: "spine" }, h("div", { className: "score" },
     h("small", {}, `Game ${state.previous.length + 1}`), `${wins[0]} : ${wins[1]}`)), headCell(0), headCell(1)];
   if (ready()) {
-    rows.push(h("div", { className: "spine" }, "Ban"), bansCell(0), bansCell(1));
+    if (usedHeroes().size < 20) rows.push(modeRow());
+    rows.push(h("div", { className: "spine" }, "Ban", advice && h("small", {}, "bukti lemah")), bansCell(0), bansCell(1));
     for (const lane of LANES) rows.push(h("div", { className: "spine" }, LANE_NAMES[lane]), laneCell(0, lane), laneCell(1, lane));
     if (full() && analysis?.complete) rows.push(...analysisRows(analysis));
   } else rows.push(h("p", { className: "hint" }, "Pilih dua tim untuk melihat hero yang paling mungkin mereka ban dan pick."));
@@ -716,7 +741,7 @@ async function start() {
   $("source").replaceChildren("Data sampai ", shortDate(options.until), " dari ",
     h("a", { href: "https://liquipedia.net/mobilelegends/Main_Page", target: "_blank", rel: "noreferrer" }, "Liquipedia"), " (",
     h("a", { href: "https://creativecommons.org/licenses/by-sa/3.0/", target: "_blank", rel: "noreferrer" }, "CC-BY-SA 3.0"),
-    "). Persentase hero menunjukkan kebiasaan, bukan pilihan terbaik.");
+    ").");
   restore();
   render();
   refresh();

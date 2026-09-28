@@ -13,6 +13,7 @@ from mlbb.analysis import Analyst
 from mlbb.heroes import LANES
 from mlbb.parse import GAMES, HERO_INFO, ROSTERS
 from mlbb.predict import Predictor
+from mlbb.recommend import recommend
 from mlbb.stats import RECENT_DAYS, PickStats
 
 PAGE = Path(__file__).parent / "static" / "index.html"
@@ -123,10 +124,13 @@ def create_app(predictor, analyst, games, rosters):
                  for i, s in enumerate(draft.teams)]
         top = lambda chances, n: [{"hero": h, "p": round(p, 4)} for h, p in list(chances.items())[:n]]
         out = []
-        for me, foe in (sides, sides[::-1]):
-            result = predictor.predict(me, foe)
-            out.append({"picks": {lane: top(p, 5) for lane, p in result["picks"].items()},
-                        "bans": top(result["bans"], 10)})
+        results = [predictor.predict(me, foe) for me, foe in (sides, sides[::-1])]
+        for mine, theirs in (results, results[::-1]):
+            advice = recommend(mine["picks"], theirs["picks"], predictor.heroes, analyst.hero_weight)
+            if not mine["bans"]:
+                advice["bans"] = []
+            out.append({"picks": {lane: top(p, 5) for lane, p in mine["picks"].items()},
+                        "bans": top(mine["bans"], 10), "recommend": advice})
         analysis = analyst.analyze(*((s.team, s.players, s.picks) for s in draft.teams))
         return {"teams": out, "analysis": analysis}
 

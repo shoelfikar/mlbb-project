@@ -62,7 +62,9 @@ def test_predict_follows_the_draft(client):
     blue, red = client.post("/api/predict", json=draft).json()["teams"]
     assert set(blue["picks"]) == set(LANES) - {"mid"} and set(red["picks"]) == set(LANES)
     assert red["bans"] == []
-    shown = {tip["hero"] for side in (blue, red) for tips in [*side["picks"].values(), side["bans"]] for tip in tips}
+    assert set(blue["recommend"]["picks"]) == set(blue["picks"]) and red["recommend"]["bans"] == []
+    shown = {tip["hero"] for side in (blue, red) for kind in (side, side["recommend"])
+             for tips in [*kind["picks"].values(), kind["bans"]] for tip in tips}
     assert not shown & set(HEROES[1:8])
 
 
