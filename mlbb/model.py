@@ -1,4 +1,4 @@
-"""Model pick dan ban: menilai ulang kandidat dari baseline memakai seluruh kondisi draft."""
+"""Pick and ban models: rescore the baseline's candidates using the full draft state."""
 
 from pathlib import Path
 
@@ -10,18 +10,18 @@ from mlbb.heroes import LANES
 
 MODEL = Path("data/model.joblib")
 
-# Hari sampai bobot game tinggal separuh: tren terbaru dan kebiasaan lama. Dipilih di data validasi.
+# Days until a game's weight halves: recent trends and long-term habits. Chosen on the validation data.
 HALF_LIVES = (5, 60)
-# Hanya kandidat teratas baseline yang dinilai model; sisanya memakai peluang baseline.
+# The model only scores the baseline's top candidates; the rest keep the baseline probability.
 PICK_CANDIDATES = 40
 BAN_CANDIDATES = 60
 
-# Kondisi draft untuk evaluasi: (ban per tim, pick per tim) yang sudah terlihat.
+# Draft states for evaluation: (bans per team, picks per team) already visible.
 STAGES = {"draft kosong": (0, 0), "setelah semua ban": (5, 0), "3 pick per tim": (5, 3)}
 
 
 def random_stage(rng):
-    """Kondisi draft acak mengikuti format turnamen: 3 ban, 3 pick, 2 ban, 2 pick per tim."""
+    """Random draft state following the tournament format: 3 bans, 3 picks, 2 bans, 2 picks per team."""
     ahead = lambda low, high: tuple(np.clip(rng.integers(low, high + 1) + rng.integers(0, 2, 2), low, high))
     phase = rng.choice(["kosong", "ban1", "pick1", "ban2", "pick2", "tanpa pick"], p=[.15, .15, .3, .1, .2, .1])
     bans, picks = {
@@ -36,9 +36,9 @@ def random_stage(rng):
 
 
 def draft_states(games, heroes, since, until, stages, seed=0, half_lives=HALF_LIVES):
-    """Hasilkan (game, tahap, fitur, pick asli, ban asli yang belum terlihat) untuk kedua tim.
+    """Yield (game, stage, features, actual picks, actual bans not yet visible) for both teams.
 
-    `stages` berupa jumlah kondisi acak per game (training) atau STAGES (evaluasi).
+    `stages` is the number of random states per game (training) or STAGES (evaluation).
     """
     rng = np.random.default_rng(seed)
     recent, old = (History(heroes, h) for h in half_lives)
@@ -72,7 +72,7 @@ def top_candidates(base, count):
 
 
 def build(states):
-    """Tabel kandidat. Pick: satu grup per lane kosong. Ban: satu grup per tim."""
+    """Candidate tables. Picks: one group per empty lane. Bans: one group per team."""
     pick = {k: [] for k in ("x", "candidates", "base", "y", "miss", "stage", "root", "game_no", "lane")}
     ban = {k: [] for k in ("x", "candidates", "base", "y", "left", "miss", "stage", "root", "game_no", "full")}
     for game, stage, draft, picks, bans in states:
@@ -88,7 +88,7 @@ def build(states):
         if bans and len(draft.me.bans) < 5:
             x, base = draft.ban()
             c = top_candidates(base, BAN_CANDIDATES)
-            # Hero yang sama bisa tercatat di-ban kedua tim; yang sudah terpakai tidak bisa ditebak lagi.
+            # Both teams can be recorded as banning the same hero; a used hero can no longer be guessed.
             real = [h for h in set(bans) if not draft.used[h]]
             row = {"x": x[c], "candidates": c, "base": base[c], "y": np.isin(c, real), "left": 5 - len(draft.me.bans),
                    "miss": sum(np.log(max(base[h], 1e-6)) for h in real if h not in c),
@@ -118,7 +118,7 @@ def score(model, x):
 
 
 def pick_shares(raw, base):
-    """Peluang kandidat dalam satu lane; massa di luar kandidat tetap milik baseline."""
+    """Candidate probabilities within one lane; the mass outside the candidates stays with the baseline."""
     return raw / raw.sum(-1, keepdims=True) * base.sum(-1, keepdims=True)
 
 
@@ -126,20 +126,20 @@ def ban_shares(raw, base, left):
     out = np.empty(raw.shape)
     for n in np.unique(left):
         rows = left == n
-        # Massa di luar kandidat sangat kecil, jadi seluruh jatah ban dibagi ke kandidat.
+        # The mass outside the candidates is tiny, so all bans are shared among the candidates.
         out[rows] = share_out(raw[rows], n)
     return out
 
 
 def pick_scores(p, table):
-    """Top-5 dan log loss per grup."""
+    """Top-5 and log loss per group."""
     truth = np.where(table["y"].any(-1), (p * table["y"]).sum(-1), table["miss"])
     rank = np.where(table["y"].any(-1), (p > truth[:, None]).sum(-1), 99)
     return rank < 5, -np.log(np.maximum(truth, 1e-9))
 
 
 def ban_scores(p, table):
-    """Porsi ban asli di top-10 dan log loss per tim."""
+    """Share of actual bans in the top 10 and log loss per team."""
     top = np.argsort(-p, axis=-1, kind="stable")[:, :10]
     caught = np.take_along_axis(table["y"], top, -1).sum(-1)
     q = np.clip(p, 1e-6, 1 - 1e-6)

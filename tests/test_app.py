@@ -19,7 +19,7 @@ EMPTY = {"teams": [{"team": "a", "coach": "ca", "players": [f"p1{i}" for i in ra
 @pytest.fixture(scope="module")
 def client():
     games = make_games()
-    # Game terakhir: player roam tim a tidak tercatat, jadi dipakai yang terakhir diketahui.
+    # Last game: team a's roam player is not recorded, so the last known one is used.
     games.loc[games.index[-1], "t1_roam_player"] = ""
     pick, ban = model.build(model.draft_states(games, HEROES, "2026-01-05", "9999", 2))
     bundle = {"pick": model.fit(pick, max_iter=5), "ban": model.fit(ban, max_iter=5), "heroes": HEROES}

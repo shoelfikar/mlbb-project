@@ -1,4 +1,4 @@
-"""Ubah wikitext di data/raw/ menjadi data/games.csv dan data/rosters.csv."""
+"""Turn the wikitext in data/raw/ into data/games.csv, data/rosters.csv, and data/heroes.csv."""
 
 import csv
 import json
@@ -20,7 +20,7 @@ GAMES = Path("data/games.csv")
 ROSTERS = Path("data/rosters.csv")
 HERO_INFO = Path("data/heroes.csv")
 
-# Nama lama atau ejaan lain -> nama yang dipakai di seluruh data (dari redirect Liquipedia dan roster turnamen).
+# Old names or other spellings -> the name used across the data (from Liquipedia redirects and tournament rosters).
 TEAM_ALIASES = {
     "act esports club": "act",
     "aurora ph": "aurora gaming ph",
@@ -94,13 +94,13 @@ def team_key(name):
 
 
 def player_key(name, link=""):
-    # link=false di wiki: player ini tidak punya halaman, dan bukan pemilik halaman bernama sama.
+    # link=false on the wiki: this player has no page, and is not the owner of a page with the same name.
     link = f"{name} (tanpa halaman)" if link.lower() == "false" else link
     return " ".join((link or name).replace("_", " ").lower().split())
 
 
 def parse_date(raw):
-    """Tanggal lokal turnamen; zona waktu diabaikan karena fitur memakai granularitas hari."""
+    """Local tournament date; the time zone is ignored because features work at day level."""
     match = re.search(r"([A-Z][a-z]+)\s+(\d{1,2})(?:st|nd|rd|th)?\s*,?\s*(\d{4})", raw)
     if match:
         for fmt in ("%B %d %Y", "%b %d %Y"):
@@ -114,8 +114,8 @@ def parse_date(raw):
 
 # ---------- roster ----------
 
-# Tim yang mengambil alih lineup tim lain di tengah turnamen (dari catatan di wiki).
-# Daftar pemain di wiki berisi lineup baru; sebelum tanggal ini mereka memakai lineup berstatus "former".
+# Teams that took over another team's lineup mid-tournament (from notes on the wiki).
+# The wiki lists the new lineup; before this date they played with the lineup marked "former".
 TAKEOVERS = {
     "team yandex": ("BetBoom Rise of Legends/Season 10", "2026-08-27"),
     "cyberhero": ("BetBoom Rise of Legends/Season 10", "2026-07-29"),
@@ -123,7 +123,7 @@ TAKEOVERS = {
 
 
 def person(team, name, link, role, starter, former=False):
-    """`role` bisa berupa "roam, captain"; bagian pertama yang berupa lane menang."""
+    """`role` can be "roam, captain"; the first part that is a lane wins."""
     role = next((LANE_NAMES[r.strip()] for r in role.split(",") if r.strip() in LANE_NAMES), role)
     return {"team": team, "player": player_key(name, link), "name": name, "role": role,
             "starter": starter and role in LANES, "former": former}
@@ -173,14 +173,14 @@ def parse_rosters(code):
 
 
 def lineup_of(roster, team, former=False):
-    """role -> player untuk pemain utama, plus coach. `former` memilih lineup sebelum diganti."""
+    """role -> player for the starters, plus the coach. `former` selects the lineup before it was replaced."""
     rows = [r for r in roster if r["team"] == team]
     players = {}
     for r in rows:
         if r["starter"] and not former:
             players.setdefault(r["role"], r["player"])
         elif r["starter"] and r["former"]:
-            players[r["role"]] = r["player"]  # pemain yang keluar lebih dulu ditulis lebih atas
+            players[r["role"]] = r["player"]  # players who left earlier are listed higher up
     coaches = [r["player"] for r in rows if "coach" in r["role"]]
     head = [r["player"] for r in rows if r["role"] == "head coach"]
     return players, (head or coaches or [""])[0]
@@ -224,7 +224,7 @@ def parse_matches(code, heroes, roster, page, stats):
                     players[lane] = incoming
                 else:
                     stats["substitusi tidak cocok roster"] += 1
-            # Wiki kadang menulis satu player di dua role; yang kedua dianggap tidak diketahui.
+            # The wiki sometimes lists one player in two roles; the second one is treated as unknown.
             seen = [players.get(lane) for lane in LANES]
             players = {lane: p for i, (lane, p) in enumerate(zip(LANES, seen)) if p and p not in seen[:i]}
             teams.append((team, players, coach))
@@ -254,14 +254,14 @@ def parse_matches(code, heroes, roster, page, stats):
 
 
 def parse_length(raw):
-    """"13:07" -> menit; "" jika kosong, default, atau salah ketik."""
+    """"13:07" -> minutes; "" if empty, a default, or a typo."""
     match = re.fullmatch(r"(\d{1,2})[:.;]([0-5]\d)", raw)
     minutes = int(match[1]) + int(match[2]) / 60 if match else 0
     return round(minutes, 2) if minutes >= 4 else ""
 
 
 def parse_hero(name, text):
-    """Atribut hero dari infobox, plus jumlah sebutan tiap jenis damage di deskripsi skill."""
+    """Hero attributes from the infobox, plus how often each damage type is mentioned in the skill descriptions."""
     info = templates(parse_wiki(text), "infobox hero")
     if not info:
         return None
@@ -292,7 +292,7 @@ def problems(row):
 
 
 def separate_women(root, rows, columns):
-    """Tim nasional dan beberapa organisasi memakai nama yang sama untuk tim putra dan putri."""
+    """National teams and some organizations use the same name for their men's and women's teams."""
     if "women" in root.lower():
         for row in rows:
             for column in columns:
@@ -324,7 +324,7 @@ def main():
                 games.append({"root": root, "tournament": entry["tournament"], "tier": entry["tier"], **row})
 
     games = pd.DataFrame(games).sort_values(["date", "page", "match", "game"])
-    # Dua game dengan 20 hero yang sama persis adalah salin-tempel di wiki; tidak diketahui mana yang benar.
+    # Two games with the exact same 20 heroes are a copy-paste on the wiki; which one is right is unknown.
     copied = games.duplicated([c for c in games if re.fullmatch(r"t\d_(\w+)", c) and not c.endswith("_player")], keep=False)
     dropped["draft tersalin"] = int(copied.sum())
     games = games[~copied]

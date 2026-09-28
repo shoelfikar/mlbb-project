@@ -1,4 +1,4 @@
-"""Web lokal papan draft: `uv run python -m mlbb.app`, lalu buka http://127.0.0.1:8000."""
+"""Local draft board: run `uv run python -m mlbb.app`, then open http://127.0.0.1:8000."""
 
 from pathlib import Path
 from typing import Annotated, Literal
@@ -26,7 +26,7 @@ Bans = Annotated[list[str], Field(max_length=5)]
 class TeamState(BaseModel):
     team: str
     coach: str = ""
-    players: Five  # urut lane; "" jika tidak diketahui
+    players: Five  # in lane order; "" if unknown
     picks: dict[Lane, str] = {}
     bans: Bans = []
 
@@ -38,12 +38,12 @@ class PlayedGame(BaseModel):
 
 
 class Draft(BaseModel):
-    teams: tuple[TeamState, TeamState]  # biru, merah
+    teams: tuple[TeamState, TeamState]  # blue, red
     previous: Annotated[list[PlayedGame], Field(max_length=6)] = []
 
 
 def team_options(games, rosters):
-    """Tim dari yang terakhir bermain, dengan lineup game terakhirnya; `games` harus urut tanggal."""
+    """Teams, most recently active first, with the lineup of their last game; `games` must be sorted by date."""
     names = dict(zip(rosters.player, rosters.name))
     recent_from = str((pd.Timestamp(games.date.max()) - pd.Timedelta(days=RECENT_DAYS)).date())
     players = rosters[~rosters.role.str.contains(STAFF)]
@@ -65,7 +65,7 @@ def team_options(games, rosters):
 
 
 def hero_options(heroes, games):
-    """Hero beserta role-nya, dari yang paling sering dipakai."""
+    """Heroes with their roles, most used first."""
     counts = {hero: [0] * 5 for hero in heroes}
     for i, lane in enumerate(LANES):
         for hero, n in pd.concat([games[f"t1_{lane}"], games[f"t2_{lane}"]]).value_counts().items():
@@ -75,7 +75,7 @@ def hero_options(heroes, games):
 
 
 def check(draft, teams, heroes):
-    """Pesan kesalahan untuk draft yang tidak masuk akal, atau None."""
+    """Error message for an impossible draft, or None."""
     a, b = draft.teams
     for side in draft.teams:
         if side.team not in teams:
@@ -138,7 +138,7 @@ def main():
     rosters = pd.read_csv(ROSTERS, keep_default_na=False)
     predictor = Predictor(games=games)
     analyst = Analyst(games, pd.read_csv(HERO_INFO, keep_default_na=False), predictor.heroes)
-    # Hanya untuk komputer ini; tidak ada login.
+    # For this computer only; there is no login.
     uvicorn.run(create_app(predictor, analyst, games, rosters), host="127.0.0.1", port=8000)
 
 
