@@ -76,6 +76,14 @@ The board and the command line messages are in Indonesian. The labels you need a
 
 The role of a pick is guessed from how the hero is usually played. If it is wrong, click the slot and choose "Pindah ke" (move to). Ctrl+Z or Cmd+Z undoes the last step. The draft is saved in your browser, so reloading the page is safe.
 
+### Series odds
+
+Choose the format below the score: best of 1, 3, 5, or 7 (`Bo1` to `Bo7`). Each team then shows two chances: "menang" for the current game, and "seri" for the whole series from the current score.
+
+Games in a series are not independent. In the test period, teams that led by one game won the next one 62% of the time, while team strength alone predicted 57%. The series chance includes this effect. The chance for the current game does not, so the two can seem to disagree once a team leads.
+
+When the board gave the favored team a series chance of 70-80%, that team won 76% of the time after the first game, and 77% before it.
+
 ### Recommendations
 
 ![Draft board showing recommended picks and bans with their estimated gain in win chance](docs/rekomendasi.jpg)
@@ -177,6 +185,7 @@ Liquipedia API -> fetch -> parse -> features -> model -> predict -> app
 | [`analysis.py`](mlbb/analysis.py) | Computes win chances, draft strength, and the rubric |
 | [`recommend.py`](mlbb/recommend.py) | Ranks picks and bans by their estimated effect on the win chance |
 | [`records.py`](mlbb/records.py) | Saves predictions and scores them once the results are known |
+| [`series.py`](mlbb/series.py) | Computes the chance of winning a series from the score and format |
 | [`stats.py`](mlbb/stats.py) | Counts the most picked heroes of players and teams |
 | [`app.py`](mlbb/app.py) | Draft board in the browser, for your own computer only |
 

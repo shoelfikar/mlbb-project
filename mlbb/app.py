@@ -1,5 +1,6 @@
 """Local draft board: run `uv run python -m mlbb.app`, then open http://127.0.0.1:8000."""
 
+from math import log
 from pathlib import Path
 from typing import Annotated, Literal
 
@@ -15,6 +16,7 @@ from mlbb.heroes import LANES
 from mlbb.parse import GAMES, HERO_INFO, ROSTERS
 from mlbb.predict import Predictor
 from mlbb.recommend import recommend
+from mlbb.series import FORMATS, series_chance
 from mlbb.stats import RECENT_DAYS, PickStats
 
 PAGE = Path(__file__).parent / "static" / "index.html"
@@ -42,6 +44,7 @@ class PlayedGame(BaseModel):
 class Draft(BaseModel):
     teams: tuple[TeamState, TeamState]  # blue, red
     previous: Annotated[list[PlayedGame], Field(max_length=6)] = []
+    best_of: Literal[FORMATS] = 3
 
 
 def team_options(games, rosters):
@@ -136,6 +139,10 @@ def create_app(predictor, analyst, games, rosters, record_file=records.RECORDS):
             out.append({"picks": {lane: top(p, 5) for lane, p in mine["picks"].items()},
                         "bans": top(mine["bans"], 10), "recommend": advice})
         analysis = analyst.analyze(*((s.team, s.players, s.picks) for s in draft.teams))
+        won = sum(g.winner == 0 for g in draft.previous)
+        analysis["series"] = series_chance(log(analysis["win"] / (1 - analysis["win"])),
+                                           analyst.strength(*(s.team for s in draft.teams)),
+                                           won, len(draft.previous) - won, draft.best_of)
         return {"teams": out, "analysis": analysis}
 
     @app.post("/api/records", status_code=201)
