@@ -17,7 +17,7 @@ EMPTY = {"teams": [{"team": "a", "coach": "ca", "players": [f"p1{i}" for i in ra
 
 
 @pytest.fixture(scope="module")
-def client():
+def client(tmp_path_factory):
     games = make_games()
     # Last game: team a's roam player is not recorded, so the last known one is used.
     games.loc[games.index[-1], "t1_roam_player"] = ""
@@ -26,7 +26,8 @@ def client():
     rosters = pd.DataFrame([("R", "a", "p10", "Pemain Satu", "exp", True), ("R", "a", "sub", "Cadangan", "", False),
                             ("R", "a", "ca", "Pelatih", "head coach", False)],
                            columns=["root", "team", "player", "name", "role", "starter"])
-    return TestClient(create_app(Predictor(bundle, games), Analyst(games, make_info(), HEROES), games, rosters))
+    return TestClient(create_app(Predictor(bundle, games), Analyst(games, make_info(), HEROES), games, rosters,
+                                 tmp_path_factory.mktemp("app") / "records" / "p.jsonl"))
 
 
 def test_page_and_options(client):
@@ -66,6 +67,19 @@ def test_predict_follows_the_draft(client):
     shown = {tip["hero"] for side in (blue, red) for kind in (side, side["recommend"])
              for tips in [*kind["picks"].values(), kind["bans"]] for tip in tips}
     assert not shown & set(HEROES[1:8])
+
+
+def test_predictions_are_saved_at_two_stages(client):
+    full = copy.deepcopy(EMPTY)
+    for t, side in enumerate(full["teams"]):
+        side["picks"] = dict(zip(LANES, HEROES[5 * t:]))
+    half = copy.deepcopy(EMPTY)
+    half["teams"][0]["bans"] = ["H01"]
+    assert client.get("/api/records").json()["records"] == []
+    assert [client.post("/api/records", json=draft).status_code for draft in (EMPTY, half, full)] == [201, 422, 201]
+    out = client.get("/api/records").json()
+    assert [row["stage"] for row in out["records"]] == ["full", "empty"]
+    assert out["records"][1]["win"] == round(client.post("/api/predict", json=EMPTY).json()["analysis"]["win"], 4)
 
 
 @pytest.mark.parametrize("change, message", [

@@ -9,6 +9,7 @@ from fastapi import FastAPI, HTTPException
 from fastapi.responses import FileResponse
 from pydantic import BaseModel, Field
 
+from mlbb import records
 from mlbb.analysis import Analyst
 from mlbb.heroes import LANES
 from mlbb.parse import GAMES, HERO_INFO, ROSTERS
@@ -94,12 +95,15 @@ def check(draft, teams, heroes):
     return None
 
 
-def create_app(predictor, analyst, games, rosters):
+def create_app(predictor, analyst, games, rosters, record_file=records.RECORDS):
     app = FastAPI(title="MLBB Draft Predictor")
     options = {"teams": team_options(games, rosters), "heroes": hero_options(predictor.heroes, games),
                "until": games.date.max()}
     stats = PickStats(games)
     teams, heroes = {t["team"] for t in options["teams"]}, set(predictor.heroes)
+
+    # The last game date seen by either the trained model or the history computed at startup.
+    seen_until = max(predictor.bundle.get("trained_until", ""), options["until"])
 
     @app.get("/")
     def page():
@@ -133,6 +137,23 @@ def create_app(predictor, analyst, games, rosters):
                         "bans": top(mine["bans"], 10), "recommend": advice})
         analysis = analyst.analyze(*((s.team, s.players, s.picks) for s in draft.teams))
         return {"teams": out, "analysis": analysis}
+
+    @app.post("/api/records", status_code=201)
+    def save_record(draft: Draft):
+        # Predicted again here, so the record never depends on what the page sends.
+        result = predict(draft)
+        if result["analysis"]["complete"]:
+            stage, tips = "full", None
+        elif not any(s.picks or s.bans for s in draft.teams):
+            stage, tips = "empty", [{"picks": t["picks"], "bans": t["bans"]} for t in result["teams"]]
+        else:
+            raise HTTPException(422, "Prediksi hanya bisa disimpan saat draft kosong atau setelah 10 pick")
+        record = records.save(record_file, stage, draft.model_dump(), seen_until, round(result["analysis"]["win"], 4), tips)
+        return {"saved": record["saved"], "stage": stage}
+
+    @app.get("/api/records")
+    def get_records():
+        return records.evaluate(records.load(record_file), games)
 
     return app
 

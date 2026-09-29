@@ -190,6 +190,13 @@ h1, h2, p { margin: 0; }
 .top .gone small { margin-left: 8px; padding: 1px 6px; border-radius: 4px; background: var(--ink); color: #fff; font: 12px/1.4 "Avenir Next", "Segoe UI", system-ui, sans-serif; }
 .empty { margin-top: 16px; }
 
+/* Saved predictions */
+.records { --side: var(--ink); }
+.records h3 { margin: 18px 0 0; font: 600 20px/1.2 var(--condensed); }
+.records .result { margin-top: 4px; }
+.records td { padding-block: 6px; vertical-align: top; }
+.records td small { display: block; font: 13px/1.35 "Avenir Next", "Segoe UI", system-ui, sans-serif; color: var(--muted); }
+
 /* Two columns of ban suggestions only fit on a wide board. */
 @container (max-width: 960px) {
   .bans .tips { grid-template: none / 1fr; grid-auto-flow: row; }
@@ -216,6 +223,11 @@ h1, h2, p { margin: 0; }
   .top > div { padding: 12px; }
   .top td, .top th { padding-inline: 4px; }
   .top .last { display: none; }
+  /* Three text columns do not fit, so the match gets its own line. */
+  .records .list thead { display: none; }
+  .records .list tr { display: grid; grid-template-columns: 1fr 1fr; padding-block: 6px; border-top: 1px solid #e3e7f0; }
+  .records .list td { height: auto; padding-block: 2px; border: 0; }
+  .records .list td:first-child { grid-column: 1 / -1; }
   .top .gone small { display: table; margin: 2px 0 4px; }
   /* The hero list only appears while searching, so the board stays visible. */
   .search:placeholder-shown + .heroes, .now p { display: none; }
@@ -240,6 +252,7 @@ h1, h2, p { margin: 0; }
 </aside>
 <datalist id="teams"></datalist>
 <dialog class="top" id="top" aria-labelledby="top-title"></dialog>
+<dialog class="top records" id="records" aria-labelledby="records-title"></dialog>
 <script>
 const LANES = ["exp", "jungle", "mid", "gold", "roam"];
 const LANE_NAMES = { exp: "EXP", jungle: "Jungle", mid: "Mid", gold: "Gold", roam: "Roam" };
@@ -262,6 +275,7 @@ let tips = null;     // latest server response
 let analysis = null;
 let advice = false;  // show recommendations instead of habits
 let stale = false;
+let saved = null;    // draft that was last saved, to show that it worked
 let justPicked = null;
 let request = null;
 
@@ -625,6 +639,65 @@ function renderTop(data) {
   $(focused)?.focus();
 }
 
+// ---------- saved predictions ----------
+
+const STAGE_NAMES = { empty: "Sebelum match", full: "Setelah 10 pick" };
+const STATUS_NAMES = { scored: "Dinilai", waiting: "Menunggu hasil", doubtful: "Meragukan", missing: "Tidak ditemukan",
+  seen: "Tidak dinilai", replaced: "Diganti" };
+
+async function savePrediction() {
+  const draft = JSON.stringify(state);
+  try {
+    const response = await fetch("/api/records", { method: "POST", headers: { "Content-Type": "application/json" }, body: draft });
+    if (!response.ok) throw new Error();
+    saved = draft;
+    showError("");
+    renderPool();
+    $("open-records").focus();
+  } catch { showError("Prediksi belum tersimpan. Pastikan mlbb.app masih berjalan, lalu coba lagi."); }
+}
+
+async function openRecords() {
+  $("records").replaceChildren();
+  $("records").showModal();
+  let data = null;
+  try {
+    const response = await fetch("/api/records");
+    if (response.ok) data = await response.json();
+  } catch { /* handled below */ }
+  const table = (titles, rows, className = "") => h("table", { className },
+    h("thead", {}, h("tr", {}, titles.map(x => h("th", { scope: "col" }, x)))), h("tbody", {}, rows));
+
+  const stage = key => {
+    const s = data.stages[key], [hit, all] = s.picks, [caught, teams] = s.bans, [right, games] = s.favorite;
+    const line = text => h("p", { className: "result" }, text);
+    return [h("h3", {}, `${STAGE_NAMES[key]}: ${games} game dinilai`), games > 0 && [
+      s.same_day > 0 && line(`${s.same_day} di antaranya disimpan di hari match, jadi belum tentu mendahului match.`),
+      all > 0 && line(`Hero asli ada di 5 saran teratas: ${percent(hit / all)} (${hit} dari ${all} pick).`),
+      teams > 0 && line(`Ban asli yang tertangkap: rata-rata ${(caught / teams).toLocaleString("id-ID", { maximumFractionDigits: 1 })} dari 5.`),
+      line(`Tim yang diunggulkan menang: ${right} dari ${games} game.`),
+      table(["Peluang tim unggulan", "Perkiraan", "Menang"], s.calibration.map(c => h("tr", {},
+        h("td", {}, `${Math.round(c.from * 100)}-${Math.round(c.to * 100)}%`), h("td", {}, percent(c.expected)), h("td", {}, `${c.happened} dari ${c.games}`)))),
+      games < 30 && line("Angkanya baru berarti setelah puluhan game.")]].flat();
+  };
+  const row = r => {
+    const best = r.win >= 0.5 ? 0 : 1;
+    const result = r.won === null ? "" : `, ${r.teams[r.won ? 0 : 1].toUpperCase()} menang`;
+    return h("tr", {},
+      h("td", {}, h("span", { className: "team-name" }, `${r.teams[0]} vs ${r.teams[1]}`),
+        h("small", {}, `Game ${r.game}, disimpan ${new Date(r.saved).toLocaleString("id-ID", { dateStyle: "medium", timeStyle: "short" })}`)),
+      h("td", {}, STAGE_NAMES[r.stage], h("small", {}, h("span", { className: "team-name" }, r.teams[best]), ` ${percent(best ? 1 - r.win : r.win)}`)),
+      h("td", {}, STATUS_NAMES[r.status], h("small", {}, `${r.note}${r.note ? result : result.slice(2)}`)));
+  };
+  const counts = !data ? "" : Object.keys(STATUS_NAMES).filter(key => data.counts[key]).map(key => `${data.counts[key]} ${STATUS_NAMES[key].toLowerCase()}`).join(", ");
+  $("records").replaceChildren(h("div", {},
+    h("header", {}, h("div", {}, h("h2", { id: "records-title" }, "Catatan prediksi"), h("p", { "aria-live": "polite" }, counts)),
+      h("button", { type: "button", className: "close", onclick: () => $("records").close() }, "Tutup")),
+    !data ? h("p", { className: "empty" }, "Catatan gagal dimuat. Pastikan mlbb.app masih berjalan, lalu buka lagi.")
+      : !data.records.length ? h("p", { className: "empty" }, "Belum ada catatan. Simpan prediksi saat draft masih kosong dan setelah 10 pick; hasilnya dicocokkan setelah data diperbarui.")
+      : [stage("empty"), stage("full"), h("h3", {}, "Semua catatan"), table(["Match", "Prediksi", "Status"], data.records.map(row), "list")].flat()));
+}
+
 function renderBoard() {
   const wins = [0, 1].map(t => state.previous.filter(g => g.winner === t).length);
   const rows = [h("div", { className: "spine" }, h("div", { className: "score" },
@@ -670,6 +743,7 @@ function renderPool() {
   const button = (text, onclick, props = {}) => h("button", { type: "button", onclick, ...props }, ...[text].flat());
   const started = usedHeroes().size > 0;
   const actions = [];
+  const kept = saved === JSON.stringify(state);
   if (current) {
     actions.push(button(`Hapus ${current}`, () => remove(chosen), { className: "main" }));
     if (chosen.kind === "picks") for (const lane of LANES) if (lane !== chosen.key)
@@ -677,7 +751,9 @@ function renderPool() {
   } else {
     if (ready() && full() && state.previous.length < 6) for (const t of [0, 1])
       actions.push(button([teamName(t), " menang"], () => finishGame(t), { className: "main" }));
-    actions.push(button("Urungkan", undoLast, { id: "undo", disabled: !undo.length }),
+    if (ready() && (!started || full()))
+      actions.push(button(kept ? "Prediksi tersimpan" : "Simpan prediksi", savePrediction, { id: "save", disabled: kept }));
+    actions.push(button("Catatan", openRecords, { id: "open-records" }), button("Urungkan", undoLast, { id: "undo", disabled: !undo.length }),
       button("Tukar side", swapSides, { id: "swap", disabled: !ready() }),
       button("Kosongkan draft", () => commit(clearDraft), { id: "clear", disabled: !started }),
       button("Seri baru", () => commit(() => { state.previous = []; clearDraft(); }), { id: "series", disabled: !state.previous.length }));
@@ -703,9 +779,9 @@ function focusSearch() {
 }
 
 $("search").addEventListener("input", renderPool);
-$("top").addEventListener("click", event => { if (event.target === $("top")) $("top").close(); });
+for (const dialog of [$("top"), $("records")]) dialog.addEventListener("click", event => { if (event.target === dialog) dialog.close(); });
 document.addEventListener("keydown", event => {
-  if ($("top").open) return; // the dialog has its own keys
+  if (document.querySelector("dialog[open]")) return; // the dialog has its own keys
   const typing = event.target.matches("input, select");
   if ((event.metaKey || event.ctrlKey) && event.key.toLowerCase() === "z" && !event.shiftKey) {
     if (typing && event.target.id !== "search" || $("search").value) return;
