@@ -50,6 +50,9 @@ h1, h2, p { margin: 0; }
 .red .name { flex-direction: row-reverse; }
 .odds { flex: none; min-width: 62px; text-align: center; font: 600 26px/1 var(--condensed); font-variant-numeric: tabular-nums; color: var(--side); }
 .odds small { display: block; font: 13px/1.2 "Avenir Next", "Segoe UI", system-ui, sans-serif; color: var(--muted); }
+.odds .series { margin-top: 4px; white-space: nowrap; }
+.odds .series b { color: var(--side); font-size: 15px; }
+.format { margin-top: 4px; padding: 1px 2px; border: 1px solid #b9c2d8; border-radius: 4px; background: #fff; font-size: 13px; }
 .stale .odds { opacity: .45; }
 .head p { margin-top: 6px; min-height: 21px; font-size: 13px; color: var(--muted); }
 .head .few { color: var(--ink); font-weight: 600; }
@@ -266,7 +269,7 @@ const STORE = "mlbb-draft";
 const $ = id => document.getElementById(id);
 
 const emptyTeam = () => ({ team: "", coach: "", players: ["", "", "", "", ""], picks: {}, bans: [] });
-const emptyState = () => ({ teams: [emptyTeam(), emptyTeam()], previous: [] });
+const emptyState = () => ({ teams: [emptyTeam(), emptyTeam()], previous: [], best_of: 3 });
 let options, teamOf, laneOrder;
 let state = emptyState();
 let undo = [];
@@ -330,7 +333,7 @@ function setTeam(t, value) {
   // The old draft and series belong to the previous pair of teams.
   commit(() => {
     const other = state.teams[1 - t];
-    state = emptyState();
+    state = { ...emptyState(), best_of: state.best_of };
     state.teams[1 - t] = { ...other, picks: {}, bans: [] };
     if (team) Object.assign(state.teams[t], { team: name, coach: team.coach, players: [...team.players] });
     tips = analysis = null;
@@ -458,8 +461,11 @@ function headCell(t) {
     // Deferred so Tab finishes moving the focus before the board is redrawn.
     onchange: event => setTimeout(setTeam, 0, t, event.target.value) });
   const win = analysis && Math.round(analysis.win * 100);
+  // Best of 1: the series is this game.
+  const series = analysis && state.best_of > 1 && analysis.series !== null && Math.round(analysis.series * 100);
   return h("section", { className: `cell head ${SIDES[t]}` },
-    h("div", { className: "name" }, input, analysis && h("div", { className: "odds" }, `${t ? 100 - win : win}%`, h("small", {}, "menang"))),
+    h("div", { className: "name" }, input, analysis && h("div", { className: "odds" }, `${t ? 100 - win : win}%`, h("small", {}, "menang"),
+      Number.isInteger(series) && h("small", { className: "series" }, h("b", {}, `${t ? 100 - series : series}%`), " seri"))),
     !info ? h("p", {}, "Ketik nama tim, lalu pilih dari daftar") : h("div", { className: "about" }, info.recent < 10 ? h("p", { className: "few" }, `Data sedikit: ${info.recent} game dalam 60 hari terakhir. Saran lebih mengikuti meta.`)
       : h("p", {}, `${info.games} game, terakhir ${shortDate(info.last)}${info.coach ? `. Coach ${info.coach}` : ""}`),
       h("button", { type: "button", className: "more", id: `top-${t}`, onclick: () => openTop(t, null) }, "Hero andalan")));
@@ -700,8 +706,13 @@ async function openRecords() {
 
 function renderBoard() {
   const wins = [0, 1].map(t => state.previous.filter(g => g.winner === t).length);
+  const decided = Math.max(...wins) > state.best_of / 2;
+  const format = h("select", { id: "format", className: "format", "aria-label": "Format seri",
+    onchange: event => commit(() => { state.best_of = Number(event.target.value); }) },
+    [1, 3, 5, 7].map(n => h("option", { value: n }, `Bo${n}`)));
+  format.value = state.best_of;
   const rows = [h("div", { className: "spine" }, h("div", { className: "score" },
-    h("small", {}, `Game ${state.previous.length + 1}`), `${wins[0]} : ${wins[1]}`)), headCell(0), headCell(1)];
+    h("small", {}, decided ? "Seri selesai" : `Game ${state.previous.length + 1}`), `${wins[0]} : ${wins[1]}`), format), headCell(0), headCell(1)];
   if (ready()) {
     if (usedHeroes().size < 20) rows.push(modeRow());
     rows.push(h("div", { className: "spine" }, "Ban", advice && h("small", {}, "bukti lemah")), bansCell(0), bansCell(1));
@@ -801,7 +812,7 @@ function restore() {
     const saved = JSON.parse(localStorage.getItem(STORE));
     const heroes = [...saved.teams.flatMap(t => [...Object.values(t.picks), ...t.bans]),
       ...saved.previous.flatMap(g => [...g.picks.flat(), ...g.bans.flat()])];
-    if (saved.teams.length === 2 && saved.teams.every(t => !t.team || teamOf.has(t.team)) && heroes.every(x => laneOrder.has(x))) state = saved;
+    if (saved.teams.length === 2 && saved.teams.every(t => !t.team || teamOf.has(t.team)) && heroes.every(x => laneOrder.has(x))) state = { ...emptyState(), ...saved };
   } catch { /* no saved draft yet, or its shape has changed */ }
 }
 

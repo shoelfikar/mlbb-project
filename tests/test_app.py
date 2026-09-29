@@ -69,6 +69,18 @@ def test_predict_follows_the_draft(client):
     assert not shown & set(HEROES[1:8])
 
 
+def test_series_chance_follows_score_and_format(client):
+    def series(**change):
+        return client.post("/api/predict", json=EMPTY | change).json()["analysis"]
+
+    game = {"picks": [HEROES[:5], HEROES[5:10]], "bans": [[], []], "winner": 0}
+    single = series(best_of=1)
+    assert single["series"] == pytest.approx(single["win"])
+    assert series(previous=[game])["series"] > series()["series"] > series(previous=[game | {"winner": 1}])["series"]
+    assert series(previous=[game] * 2)["series"] is None and series(previous=[game] * 2, best_of=5)["series"] > 0.5
+    assert client.post("/api/predict", json=EMPTY | {"best_of": 4}).status_code == 422
+
+
 def test_predictions_are_saved_at_two_stages(client):
     full = copy.deepcopy(EMPTY)
     for t, side in enumerate(full["teams"]):

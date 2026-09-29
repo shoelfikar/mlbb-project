@@ -66,7 +66,7 @@ def test_match_with_skip_and_substitute():
     (row,), stats = parse()
     assert stats == {"map kosong/skip": 1}
     assert (row["team1"], row["team2"], row["side1"], row["winner"]) == ("evos", "rrq hoshi", "red", "2")
-    assert row["date"] == "2025-03-07" and row["minutes"] == 13.22
+    assert row["date"] == "2025-03-07" and row["minutes"] == 13.22 and row["bestof"] == "3"
     assert [row[f"t1_{lane}"] for lane in LANES] == ["Phoveus", "Suyou", "Yve", "Granger", "Chou"]
     assert [row[f"t1_ban{i}"] for i in range(1, 6)] == ["Yi Sun-shin", "Yu Zhong", "Luo Yi", "Valentina", "X.Borg"]
     assert row["t2_ban5"] == ""

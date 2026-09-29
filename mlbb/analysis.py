@@ -183,16 +183,20 @@ class Analyst:
         self.rubric, self.magic = rubric_scores(info, heroes)
         self.usual = np.sort(np.hstack([self.rubric[:, p].sum(-1) for p in matches.picks]), axis=1)
 
+    def strength(self, blue, red):
+        """Log-odds from team strength alone, without a side; used for games whose side is not known yet."""
+        return self.win[0] * (self.ratings.get(blue, 0.0) - self.ratings.get(red, 0.0))
+
     def analyze(self, blue, red):
         """`blue` and `red`: (team, players in lane order, {lane: hero}). Percentages are always for the blue team."""
         picks = [[self.index[side[2][lane]] for lane in LANES if lane in side[2]] for side in (blue, red)]
         sign = np.zeros(len(self.heroes))
         sign[picks[0]], sign[picks[1]] = 1, -1
-        gap = self.ratings.get(blue[0], 0.0) - self.ratings.get(red[0], 0.0)
+        team = self.strength(blue[0], red[0]) + self.win[1]
         draft = float(sign @ self.hero_weight)
         out = {
-            "win": float(sigmoid(self.win[0] * gap + self.win[1] + draft)),
-            "team": float(sigmoid(self.win[0] * gap + self.win[1])),
+            "win": float(sigmoid(team + draft)),
+            "team": float(sigmoid(team)),
             "draft": float(sigmoid(draft)),
             "complete": len(picks[0]) == len(picks[1]) == 5,
         }

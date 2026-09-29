@@ -240,7 +240,7 @@ def parse_matches(code, heroes, roster, page, stats):
                 continue
             row = {"page": page, "match": index, "game": int(number.group(1)), "date": parse_date(raw_date),
                    "side1": value(game, "team1side").lower(), "winner": value(game, "winner"),
-                   "mvp": value(match, "mvp"),
+                   "mvp": value(match, "mvp"), "bestof": value(match, "bestof"),
                    "minutes": parse_length(value(game, "length"))}
             for t, (team, players, coach) in enumerate(teams, 1):
                 row[f"team{t}"], row[f"coach{t}"] = team, coach
