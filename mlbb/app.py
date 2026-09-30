@@ -138,11 +138,12 @@ def create_app(predictor, analyst, games, rosters, record_file=records.RECORDS):
                 advice["bans"] = []
             out.append({"picks": {lane: top(p, 5) for lane, p in mine["picks"].items()},
                         "bans": top(mine["bans"], 10), "recommend": advice})
-        analysis = analyst.analyze(*((s.team, s.players, s.picks) for s in draft.teams))
         won = sum(g.winner == 0 for g in draft.previous)
+        lost = len(draft.previous) - won
+        analysis = analyst.analyze(*((s.team, s.players, s.picks) for s in draft.teams), won - lost)
         analysis["series"] = series_chance(log(analysis["win"] / (1 - analysis["win"])),
                                            analyst.strength(*(s.team for s in draft.teams)),
-                                           won, len(draft.previous) - won, draft.best_of)
+                                           won, lost, draft.best_of)
         return {"teams": out, "analysis": analysis}
 
     @app.post("/api/records", status_code=201)

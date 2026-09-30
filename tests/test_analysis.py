@@ -54,6 +54,22 @@ def test_swapping_sides_mirrors_the_analysis(analyst):
     assert one["rubric"] == {k: v[::-1] for k, v in two["rubric"].items()} and one["verdict"] == two["verdict"]
 
 
+def test_series_score_only_changes_the_win_chance(analyst):
+    a, b = team("a", HEROES[:5]), team("b", HEROES[5:10])
+    even, ahead, behind = (analyst.analyze(a, b, lead) for lead in (0, 1, -1))
+    assert behind["win"] < even["win"] < ahead["win"] and even["score"] == 0
+    assert ahead["win"] - ahead["score"] == pytest.approx(even["win"])
+    odds = lambda result: np.log(result["win"] / (1 - result["win"]))
+    assert odds(ahead) - odds(even) == pytest.approx(odds(even) - odds(behind))  # the same edge for either team
+    assert all(ahead[key] == even[key] for key in ("team", "draft", "phases", "verdict", "key"))
+
+
+def test_series_score_before_each_game():
+    games = make_games().head(6).assign(winner=[1, 1, 2, 2, 2, 1])
+    assert list(Matches(games, HEROES).lead) == [0, 1, 2, 0, -1, -2]
+    assert list(Matches(games[::-1], HEROES).lead) == [-2, -1, 0, 2, 1, 0]
+
+
 def test_strong_team_and_hero_are_found(analyst):
     neutral = analyst.analyze(team("a", HEROES[10:15]), team("b", HEROES[15:20]))
     result = analyst.analyze(team("a", HEROES[:5]), team("b", HEROES[5:10]))
