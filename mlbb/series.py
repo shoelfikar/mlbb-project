@@ -5,18 +5,16 @@ from types import SimpleNamespace
 import numpy as np
 import pandas as pd
 
-from mlbb.analysis import Matches, compare, monthly_fits, reliability, sigmoid
+from mlbb.analysis import CARRY, Matches, compare, monthly_fits, reliability, sigmoid
 
 FORMATS = (1, 3, 5, 7)
-# Games in a series are not independent: the leading team wins the next game more often than its strength predicts.
-# Log-odds per game of lead, chosen on the validation data.
-CARRY = 0.3
 
 
 def series_chance(now, later, won, lost, best_of, carry=CARRY):
     """Chance that the blue team wins the series, or None if the score has already decided it.
 
-    `now` and `later` are its log-odds for the current game (with side and draft) and for the games after it.
+    `now` is its log-odds for the current game, with everything known about it. `later` is its strength in the games
+    after that; the effect of the score then is added here.
     """
     need = best_of // 2 + 1
     if max(won, lost) >= need:
@@ -25,8 +23,8 @@ def series_chance(now, later, won, lost, best_of, carry=CARRY):
     def chance(a, b, odds):
         if a == need or b == need:
             return float(a == need)
-        p = sigmoid(odds + carry * (a - b))
-        return p * chance(a + 1, b, later) + (1 - p) * chance(a, b + 1, later)
+        p = sigmoid(odds)
+        return p * chance(a + 1, b, later + carry * (a + 1 - b)) + (1 - p) * chance(a, b + 1, later + carry * (a - b - 1))
 
     return float(chance(won, lost, now))
 
@@ -59,14 +57,15 @@ def evaluate(games, heroes, since, until):
         both[rows] = plain[rows] @ coef
 
     separate, linked = np.full(size, np.nan), np.full(size, np.nan)
-    lead, won, started = np.zeros(size), np.zeros(size, bool), np.zeros(size, bool)
+    won, started = np.zeros(size, bool), np.zeros(size, bool)
     for rows, best_of in complete_series(m.games):
         if not since <= m.games.date[rows[0]] < until:
             continue
         a = b = 0
         for i in rows:
-            separate[i], linked[i] = (series_chance(team[i], later[i], a, b, best_of, carry) for carry in (0, CARRY))
-            lead[i], won[i], started[i] = a - b, m.won[rows[-1]], a + b > 0
+            separate[i], linked[i] = (series_chance(team[i] + carry * m.lead[i], later[i], a, b, best_of, carry)
+                                       for carry in (0, CARRY))
+            won[i], started[i] = m.won[rows[-1]], a + b > 0
             a, b = a + m.won[i], b + (not m.won[i])
 
     known = ~np.isnan(linked)
@@ -74,12 +73,12 @@ def evaluate(games, heroes, since, until):
     table = pd.DataFrame({
         "pemenang seri, semua game": compare(outcome, linked, separate, known),
         "pemenang seri, skor tidak 0-0": compare(outcome, linked, separate, known & started),
-        "pemenang game berikutnya": compare(m, sigmoid(both + CARRY * lead), sigmoid(both), known & started),
+        "pemenang game berikutnya": compare(m, sigmoid(both + CARRY * m.lead), sigmoid(both), known & started),
     }).T
 
-    ahead = known & (lead != 0)
-    leads = pd.DataFrame({"unggul": np.abs(lead[ahead]).astype(int),
-                          "perkiraan": np.where(lead > 0, sigmoid(team), 1 - sigmoid(team))[ahead],
-                          "menang": ((lead > 0) == m.won)[ahead]}).groupby("unggul")
+    ahead = known & (m.lead != 0)
+    leads = pd.DataFrame({"unggul": np.abs(m.lead[ahead]).astype(int),
+                          "perkiraan": np.where(m.lead > 0, sigmoid(team), 1 - sigmoid(team))[ahead],
+                          "menang": ((m.lead > 0) == m.won)[ahead]}).groupby("unggul")
     leads = leads.agg(game=("menang", "size"), perkiraan=("perkiraan", "mean"), menang=("menang", "mean")).round(3)
     return table, leads, *(reliability(won[rows], linked[rows]) for rows in (known & ~started, known & started))

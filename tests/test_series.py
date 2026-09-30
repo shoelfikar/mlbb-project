@@ -10,7 +10,7 @@ def test_even_teams_without_carry():
     assert series_chance(0, 0, 0, 0, 3, 0) == 0.5
     assert series_chance(0, 0, 1, 0, 3, 0) == 0.75
     assert series_chance(0, 0, 0, 2, 5, 0) == 0.125
-    assert series_chance(0, 0, 1, 0, 3) > 0.75  # the leading team keeps an edge
+    assert series_chance(0, 0, 1, 0, 5) > series_chance(0, 0, 1, 0, 5, 0)  # the leading team keeps an edge in later games
 
 
 @pytest.mark.parametrize("best_of", FORMATS)

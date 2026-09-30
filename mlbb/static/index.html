@@ -536,6 +536,7 @@ function summary(a) {
   return h("section", { className: "summary" }, h("h2", {}, ...title),
     h("p", {}, "Paling berpengaruh pada peluang menang: ", ...heroes, "."),
     Math.abs(early) >= 0.02 && h("p", {}, "Game yang selesai di bawah 13 menit lebih menguntungkan ", teamName(early > 0 ? 0 : 1), "."),
+    a.score !== 0 && h("p", {}, `Skor seri menambah peluang menang `, teamName(a.score > 0 ? 0 : 1), ` sekitar ${Math.abs(a.score * 100).toLocaleString("id-ID", { maximumFractionDigits: 1 })} poin.`),
     h("p", {}, `Dari kekuatan tim saja, peluang menangnya ${sides(a.team).map(x => x.text).join(" banding ")}.`));
 }
 

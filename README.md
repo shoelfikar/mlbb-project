@@ -23,9 +23,10 @@ Win chances were tested on the same games:
 |---|---|
 | Team strength only | 65.3% |
 | Draft only | 55.2% |
-| Team strength + draft | **65.6%** |
+| Team strength + draft | 65.6% |
+| Team strength + draft + series score | **67.1%** |
 
-Team strength matters far more than the draft. The draft adds little, but it is proven to make the percentages more accurate. When the board says 60-65%, that team wins 64% of the time.
+Team strength matters far more than the draft. The draft and the series score add little, but both are proven to make the percentages more accurate. When the board says 60-65%, that team wins 66% of the time.
 
 Details, including results per tournament and how well the percentages are calibrated, are in [notebooks/evaluasi.ipynb](notebooks/evaluasi.ipynb).
 
@@ -80,7 +81,7 @@ The role of a pick is guessed from how the hero is usually played. If it is wron
 
 Choose the format below the score: best of 1, 3, 5, or 7 (`Bo1` to `Bo7`). Each team then shows two chances: "menang" for the current game, and "seri" for the whole series from the current score.
 
-Games in a series are not independent. In the test period, teams that led by one game won the next one 62% of the time, while team strength alone predicted 57%. The series chance includes this effect. The chance for the current game does not, so the two can seem to disagree once a team leads.
+Games in a series are not independent. In the test period, teams that led by one game won the next one 62% of the time, while team strength alone predicted 57%. Both chances include this effect, so enter the result of every game in the series.
 
 When the board gave the favored team a series chance of 70-80%, that team won 76% of the time after the first game, and 77% before it.
 
@@ -122,7 +123,7 @@ The "Hero andalan" (most picked heroes) button below a team name, or the icon ne
 
 ![Draft analysis with the verdict, percentages from match results, and the rubric](docs/analisa-draft.jpg)
 
-- **Menang** (win) combines team strength, side, and draft. **Draft saja** (draft only) treats both teams as equally strong, so it is usually close to 50%.
+- **Menang** (win) combines team strength, side, draft, and the series score. **Draft saja** (draft only) treats both teams as equally strong, so it is usually close to 50%.
 - **Bukti lemah** (weak evidence) marks aspects that are calculated from match results but not proven to help predict the winner. They do not affect the verdict.
 - **Rubrik** (rubric: objective, teamfight, pick-off, frontline, damage) comes from hero roles and specialties on Liquipedia, not from match results. It does not affect the percentages.
 - Past matches were part of the training data, so their analysis looks more accurate than it will be for new matches.
