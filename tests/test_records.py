@@ -48,6 +48,15 @@ def test_both_stages_are_scored_against_the_right_teams():
     assert full["favorite"] == [0, 1] and full["picks"] == [0, 0]
 
 
+@pytest.mark.parametrize("me, kind, done", [(0, "get", True), (1, "get", False), (0, "deny", True), (1, "deny", False)])
+def test_saved_strategy_is_checked(me, kind, done):
+    actual = played()
+    rec = record(actual)
+    rec["draft"]["strategy"] = {"me": me, "kind": kind, "heroes": [actual.iloc[0].t2_mid]}  # b, the first team, has it
+    row = records.evaluate([rec, record(actual, number=2)], pd.concat([make_games(), actual]))["records"]
+    assert row[1]["done"] is done and row[0]["strategy"] is None and row[0]["done"] is None
+
+
 def test_waiting_missing_and_seen_records_are_not_scored():
     actual = played()
     assert status(record(actual))[0] == "waiting"

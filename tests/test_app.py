@@ -81,6 +81,18 @@ def test_series_chance_follows_score_and_format(client):
     assert client.post("/api/predict", json=EMPTY | {"best_of": 4}).status_code == 422
 
 
+def test_strategies_ignore_the_current_draft(client):
+    ask = lambda **change: client.post("/api/strategy", json={"draft": EMPTY, "me": 0} | change)
+    started = copy.deepcopy(EMPTY)
+    started["teams"][1]["bans"] = ["H01"]
+    empty = ask().json()
+    assert set(empty["pool"]) == set(LANES) and ask(draft=started).json() == empty
+    goal = ask(goal={"kind": "deny", "hero": "H03"}).json()["plans"]
+    assert goal and all(plan["kind"] == "deny" and plan["heroes"] == ["H03"] for plan in goal)
+    for bad in ({"goal": {"kind": "get", "hero": "Zilong"}}, {"out": {"mid": ["Zilong"]}}, {"me": 2}):
+        assert ask(**bad).status_code == 422
+
+
 def test_predictions_are_saved_at_two_stages(client):
     full = copy.deepcopy(EMPTY)
     for t, side in enumerate(full["teams"]):

@@ -18,6 +18,7 @@ from mlbb.predict import Predictor
 from mlbb.recommend import recommend
 from mlbb.series import FORMATS, series_chance
 from mlbb.stats import RECENT_DAYS, PickStats
+from mlbb.strategy import Strategist
 
 PAGE = Path(__file__).parent / "static" / "index.html"
 STAFF = "coach|analyst|manager"
@@ -41,10 +42,30 @@ class PlayedGame(BaseModel):
     winner: Literal[0, 1]
 
 
+class ChosenStrategy(BaseModel):
+    me: Literal[0, 1]
+    kind: Literal["get", "trade", "deny", "flex"]
+    heroes: Annotated[list[str], Field(min_length=1, max_length=2)]
+
+
 class Draft(BaseModel):
     teams: tuple[TeamState, TeamState]  # blue, red
     previous: Annotated[list[PlayedGame], Field(max_length=6)] = []
     best_of: Literal[FORMATS] = 3
+    strategy: ChosenStrategy | None = None
+
+
+class Goal(BaseModel):
+    kind: Literal["get", "deny"]
+    hero: str
+
+
+class StrategyRequest(BaseModel):
+    draft: Draft  # bans and picks are ignored: strategies are made before the draft starts
+    me: Literal[0, 1]
+    out: dict[Lane, list[str]] = {}  # heroes taken out of my players' pools
+    added: dict[Lane, list[str]] = {}
+    goal: Goal | None = None
 
 
 def team_options(games, rosters):
@@ -95,7 +116,11 @@ def check(draft, teams, heroes):
                 return f"Hero tidak dikenal: {hero}"
             if used.count(hero) > 1:
                 return f"{hero} dipakai dua kali di draft yang sama"
-    return None
+    return unknown(draft.strategy.heroes if draft.strategy else [], heroes)
+
+
+def unknown(names, heroes):
+    return next((f"Hero tidak dikenal: {hero}" for hero in names if hero not in heroes), None)
 
 
 def create_app(predictor, analyst, games, rosters, record_file=records.RECORDS):
@@ -103,6 +128,7 @@ def create_app(predictor, analyst, games, rosters, record_file=records.RECORDS):
     options = {"teams": team_options(games, rosters), "heroes": hero_options(predictor.heroes, games),
                "until": games.date.max()}
     stats = PickStats(games)
+    strategist = Strategist(games, predictor.heroes, analyst.hero_weight)
     teams, heroes = {t["team"] for t in options["teams"]}, set(predictor.heroes)
 
     # The last game date seen by either the trained model or the history computed at startup.
@@ -122,16 +148,20 @@ def create_app(predictor, analyst, games, rosters, record_file=records.RECORDS):
             raise HTTPException(422, "Isi nama tim atau player")
         return stats.top(team=team, player=player, lane=lane, recent=recent)
 
+    def chances(draft, empty=False):
+        """Predictions for blue and red; `empty` leaves out the bans and picks of the current game."""
+        sides = [predictor.side(s.team, s.coach, s.players, i == 0, {} if empty else s.picks, () if empty else s.bans,
+                                [(g.picks[i], g.bans[i], g.winner == i) for g in draft.previous])
+                 for i, s in enumerate(draft.teams)]
+        return [predictor.predict(me, foe) for me, foe in (sides, sides[::-1])]
+
     @app.post("/api/predict")
     def predict(draft: Draft):
         if error := check(draft, teams, heroes):
             raise HTTPException(422, error)
-        sides = [predictor.side(s.team, s.coach, s.players, i == 0, s.picks, s.bans,
-                                [(g.picks[i], g.bans[i], g.winner == i) for g in draft.previous])
-                 for i, s in enumerate(draft.teams)]
         top = lambda chances, n: [{"hero": h, "p": round(p, 4)} for h, p in list(chances.items())[:n]]
         out = []
-        results = [predictor.predict(me, foe) for me, foe in (sides, sides[::-1])]
+        results = chances(draft)
         for mine, theirs in (results, results[::-1]):
             advice = recommend(mine["picks"], theirs["picks"], predictor.heroes, analyst.hero_weight)
             if not mine["bans"]:
@@ -145,6 +175,14 @@ def create_app(predictor, analyst, games, rosters, record_file=records.RECORDS):
                                            analyst.strength(*(s.team for s in draft.teams)),
                                            won, lost, draft.best_of)
         return {"teams": out, "analysis": analysis}
+
+    @app.post("/api/strategy")
+    def strategy(request: StrategyRequest):
+        changed = [hero for pool in (request.out, request.added) for names in pool.values() for hero in names]
+        if error := check(request.draft, teams, heroes) or unknown(changed + ([request.goal.hero] if request.goal else []), heroes):
+            raise HTTPException(422, error)
+        goal = (request.goal.kind, request.goal.hero) if request.goal else None
+        return strategist.plan(chances(request.draft, empty=True), request.me, request.out, request.added, goal)
 
     @app.post("/api/records", status_code=201)
     def save_record(draft: Draft):

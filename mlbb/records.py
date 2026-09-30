@@ -86,6 +86,14 @@ def find(record, pairs, last_day):
     return "scored", ", ".join(notes), game
 
 
+def succeeded(strategy, names, game):
+    """Whether the saved strategy got what it was after."""
+    owner = strategy["me"] if strategy["kind"] != "deny" else 1 - strategy["me"]
+    t = number_of(game, names[owner])
+    found = any(game[f"t{t}_{lane}"] in strategy["heroes"] for lane in LANES)
+    return found != (strategy["kind"] == "deny")
+
+
 def evaluate(records, games):
     """Every record with its status, newest first, and the scores per stage."""
     pairs, last_day = series_by_pair(games), games.date.max()
@@ -93,8 +101,10 @@ def evaluate(records, games):
     for record in reversed(records):
         status, note, game = find(record, pairs, last_day)
         names = [side["team"] for side in record["draft"]["teams"]]
-        won = None
+        strategy = record["draft"].get("strategy")
+        won = done = None
         if game:
+            done = succeeded(strategy, names, game) if strategy else None
             won = number_of(game, names[0]) == game["winner"]
             key = record["stage"], game["page"], game["match"], game["game"]
             if key in scored:
@@ -102,7 +112,8 @@ def evaluate(records, games):
             else:
                 scored[key] = record, game, won
         rows.append({"saved": record["saved"], "stage": record["stage"], "teams": names, "win": record["win"],
-                     "game": len(record["draft"]["previous"]) + 1, "status": status, "note": note, "won": won})
+                     "game": len(record["draft"]["previous"]) + 1, "status": status, "note": note, "won": won,
+                     "strategy": strategy, "done": done})
     return {"records": rows, "counts": Counter(row["status"] for row in rows),
             "stages": {stage: _scores([item for key, item in scored.items() if key[0] == stage]) for stage in ("empty", "full")}}
 
