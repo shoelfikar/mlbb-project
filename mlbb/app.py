@@ -1,5 +1,6 @@
 """Local draft board: run `uv run python -m mlbb.app`, then open http://127.0.0.1:8000."""
 
+from functools import lru_cache
 from math import log
 from pathlib import Path
 from typing import Annotated, Literal
@@ -66,6 +67,17 @@ class StrategyRequest(BaseModel):
     out: dict[Lane, list[str]] = {}  # heroes taken out of my players' pools
     added: dict[Lane, list[str]] = {}
     goal: Goal | None = None
+
+
+class ShownPlan(BaseModel):
+    how: Literal["ban", "take"]
+    heroes: Annotated[list[str], Field(min_length=1, max_length=2)]
+    leave: Annotated[list[str], Field(max_length=3)] = []
+
+
+class FlowRequest(StrategyRequest):
+    plan: ShownPlan
+    locked: dict[Annotated[int, Field(ge=1, le=20)], str] = {}  # turn -> hero decided by the user
 
 
 def team_options(games, rosters):
@@ -148,12 +160,26 @@ def create_app(predictor, analyst, games, rosters, record_file=records.RECORDS):
             raise HTTPException(422, "Isi nama tim atau player")
         return stats.top(team=team, player=player, lane=lane, recent=recent)
 
-    def chances(draft, empty=False):
-        """Predictions for blue and red; `empty` leaves out the bans and picks of the current game."""
-        sides = [predictor.side(s.team, s.coach, s.players, i == 0, {} if empty else s.picks, () if empty else s.bans,
+    def chances(draft):
+        """Predictions for blue and red."""
+        sides = [predictor.side(s.team, s.coach, s.players, i == 0, s.picks, s.bans,
                                 [(g.picks[i], g.bans[i], g.winner == i) for g in draft.previous])
                  for i, s in enumerate(draft.teams)]
         return [predictor.predict(me, foe) for me, foe in (sides, sides[::-1])]
+
+    # The strategy page asks for the same pre-match prediction again on every click.
+    empty_chances = lru_cache(maxsize=8)(lambda draft: chances(Draft.model_validate_json(draft)))
+
+    def prematch(request):
+        """Check a strategy request; returns the predictions for an empty draft."""
+        names = [hero for pool in (request.out, request.added) for heroes_ in pool.values() for hero in heroes_]
+        names += [request.goal.hero] if request.goal else []
+        if isinstance(request, FlowRequest):
+            names += [*request.plan.heroes, *request.plan.leave, *request.locked.values()]
+        if error := check(request.draft, teams, heroes) or unknown(names, heroes):
+            raise HTTPException(422, error)
+        sides = [side.model_copy(update={"picks": {}, "bans": []}) for side in request.draft.teams]
+        return empty_chances(Draft(teams=sides, previous=request.draft.previous).model_dump_json())
 
     @app.post("/api/predict")
     def predict(draft: Draft):
@@ -178,11 +204,17 @@ def create_app(predictor, analyst, games, rosters, record_file=records.RECORDS):
 
     @app.post("/api/strategy")
     def strategy(request: StrategyRequest):
-        changed = [hero for pool in (request.out, request.added) for names in pool.values() for hero in names]
-        if error := check(request.draft, teams, heroes) or unknown(changed + ([request.goal.hero] if request.goal else []), heroes):
-            raise HTTPException(422, error)
         goal = (request.goal.kind, request.goal.hero) if request.goal else None
-        return strategist.plan(chances(request.draft, empty=True), request.me, request.out, request.added, goal)
+        return strategist.plan(prematch(request), request.me, request.out, request.added, goal)
+
+    @app.post("/api/strategy/flow")
+    def strategy_flow(request: FlowRequest):
+        out = strategist.flow(prematch(request), request.me, request.plan.model_dump(), request.out, request.added, request.locked)
+        picks = [{step["lane"]: step["hero"] for step in out["steps"] if step["kind"] == "pick" and step["side"] == side} for side in (0, 1)]
+        previous = request.draft.previous
+        lead = 2 * sum(game.winner == 0 for game in previous) - len(previous)
+        result = analyst.analyze(*((s.team, s.players, p) for s, p in zip(request.draft.teams, picks)), lead)
+        return out | {"win": result["win"], "draft": result["draft"]}
 
     @app.post("/api/records", status_code=201)
     def save_record(draft: Draft):
