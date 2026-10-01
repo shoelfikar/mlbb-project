@@ -96,6 +96,26 @@ The switch above the bans chooses what the suggestions show. "Kebiasaan" (habits
 
 In the test period, teams that picked more of the top 3 recommendations than their opponent won 58% of those games, while team strength alone predicted 52%. This is a relationship, not proof that the hero caused the win, and the gain from one hero is small, usually under 3 points. The recommendations do not look at synergy or counters.
 
+### Draft strategies
+
+![Strategy page with ranked strategies, a plan per turn, and a backup plan](docs/strategi.jpg)
+
+The "Strategi" menu prepares a draft before the match. Choose your team, then pick one of the proposed strategies or set your own goal: get a hero ("Dapatkan") or keep it from the opponent ("Cegah lawan").
+
+| Strategy | Idea | Evidence |
+|---|---|---|
+| **Dapatkan** (get) | Leave a contested hero open and take it with your first pick | Supported by data |
+| **Buka** (trade) | Leave two strong heroes open; the opponent can usually take only one | Weak |
+| **Ban**, or **Ambil lebih dulu** (take first) | Keep a hero away from the opponent | Weak |
+| **Flex** | Take a hero that fits two roles and decide its role last | Weak |
+
+- **The plan** lists your ten turns. Yellow turns are the strategy itself; the others are recommendations you can change. A backup plan follows in case the hero is gone.
+- **"Berhasil"** (success) is how often the plan works in 400 simulated drafts. In the test period the simulated chances were close to what happened. For heroes that are banned often, success can be about 5 points too high.
+- **"Poin"** (points) is the estimated gain in win chance, compared with both teams drafting as usual.
+- **Hero pool:** cross out heroes your players are not ready to use, or add new ones. These changes stay in your browser.
+
+"Pakai strategi ini" (use this strategy) shows the plan on the draft board, and saves it with your prediction so you can see later whether it worked.
+
 ### Saved predictions
 
 "Simpan prediksi" (save prediction) keeps a prediction so it can be compared with the real result later. The button appears at two stages:
@@ -185,6 +205,7 @@ Liquipedia API -> fetch -> parse -> features -> model -> predict -> app
 | [`predict.py`](mlbb/predict.py) | Turns a draft state into percentages |
 | [`analysis.py`](mlbb/analysis.py) | Computes win chances, draft strength, and the rubric |
 | [`recommend.py`](mlbb/recommend.py) | Ranks picks and bans by their estimated effect on the win chance |
+| [`strategy.py`](mlbb/strategy.py) | Simulates drafts to propose pre-match strategies |
 | [`records.py`](mlbb/records.py) | Saves predictions and scores them once the results are known |
 | [`series.py`](mlbb/series.py) | Computes the chance of winning a series from the score and format |
 | [`stats.py`](mlbb/stats.py) | Counts the most picked heroes of players and teams |
@@ -194,7 +215,7 @@ Run the tests with `uv run pytest`.
 
 ## Limitations
 
-- **Pick order is unknown.** Liquipedia records picks by role, not by turn, so first picks cannot be predicted.
+- **Pick order is unknown.** Liquipedia records picks by role, not by turn, so first picks cannot be predicted. Strategies assume the usual tournament turn order and that contested heroes are picked first.
 - **Lineups are derived from rosters** and recorded substitutions, because the players of each game are not listed. Some may be wrong.
 - **Habit percentages are not advice.** They show how likely a hero is to be picked, not how good it is. For that, use the recommendations.
 
