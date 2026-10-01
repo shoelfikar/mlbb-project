@@ -60,22 +60,62 @@ def test_first_phase_shares_use_earlier_days_only(games):  # noqa: F811
     assert np.array_equal(before, after) and ((before > 0) & (before < 1)).all()
 
 
-def test_plans_have_ten_turns_and_respect_the_pool(strategist):
+def test_late_bans_avoid_filled_roles():
+    sim = Simulation(*chances(3), np.full(SIZE, 0.6), runs=50)
+    free, lanes = np.ones(SIZE, bool), np.ones((2, 5), bool)
+    before = sim.next(12, free, lanes)[0]  # turn 13: red bans
+    lanes[0, 1] = False  # blue has filled its jungle, where heroes 14-17 are played
+    after = sim.next(12, free, lanes)[0]
+    assert (after[14:18] < before[14:18] / 4).all() and after[18:22].min() > before[18:22].max()
+    first = sim.next(1, free, lanes)[0]
+    assert np.isclose(first[14], first[18]) and np.isclose(first.sum(), 1)
+
+
+def test_plans_respect_the_pool(strategist):
     out = strategist.plan(results(*chances(0)), 0)
     get = next(plan for plan in out["plans"] if plan["kind"] == "get")
     assert get["heroes"] == ["H00"] and get["points"] > 0 and get["evidence"] == "data"
     assert get["chance"] == get["open"][0] > get["usual"] and get["open"] == sorted(get["open"], reverse=True)
-    assert [step["turn"] for step in get["turns"]] == [turn for turn, (_, side) in enumerate(ORDER, 1) if side == 0]
-    first_pick = next(step for step in get["turns"] if step["kind"] == "pick")
-    assert first_pick == {"turn": 7, "kind": "pick", "hero": "H00", "lane": "exp", "main": True}
-    assert not {"H00"} & {step["hero"] for step in get["turns"] if step["kind"] != "pick"}
     assert "H00" in out["pool"]["exp"]
 
     removed = strategist.plan(results(*chances(0)), 0, out={lane: ["H00"] for lane in LANES})
     assert "H00" in removed["pool"]["exp"]  # still listed, so it can be put back
     mine = [plan["heroes"] for plan in removed["plans"] if plan["how"] == "take"]
-    picks = [step["hero"] for plan in removed["plans"] for step in plan["turns"] if step["kind"] == "pick"]
-    assert "H00" not in sum(mine, []) + picks
+    assert "H00" not in sum(mine, [])
+
+
+PLAN = {"how": "take", "heroes": ["H00"], "leave": ["H00"]}
+
+
+@pytest.mark.parametrize("me", [0, 1])
+def test_flow_covers_both_teams(strategist, me):
+    flow = strategist.flow(results(*chances(0)), me, PLAN)
+    steps = flow["steps"]
+    assert [(step["turn"], step["kind"], step["side"]) for step in steps] == [(n, *turn) for n, turn in enumerate(ORDER, 1)]
+    assert len({step["hero"] for step in steps}) == 20
+    for side in (0, 1):
+        assert sorted(step["lane"] for step in steps if step["side"] == side and step["kind"] == "pick") == sorted(LANES)
+    for step in steps:
+        assert step["hero"] == step["options"][0]["hero"] and ("p" in step or step["side"] == me)
+    assert not any(step["hero"] == "H00" for step in steps if step["side"] == me and step["kind"] != "pick")
+    assert flow["first"]["bans"] and all(0 < move["p"] <= 1 for moves in flow["first"].values() for move in moves)
+
+
+def test_flow_adapts_to_the_opponent(strategist):
+    data = results(*chances(0))
+    lost = strategist.flow(data, 0, PLAN, locked={2: "H00"})["steps"]
+    assert lost[1]["locked"] and lost[1]["hero"] == "H00" and not any(step["main"] for step in lost)
+    # Only the turns after the change are different.
+    kept = strategist.flow(data, 0, PLAN, locked={2: "H49"})["steps"]
+    assert kept[0] == lost[0] and next(step for step in kept if step["main"])["turn"] == 7
+    # A hero that is already gone cannot be chosen again.
+    assert not strategist.flow(data, 0, PLAN, locked={2: "H00", 4: "H00"})["steps"][3]["locked"]
+
+
+def test_flow_never_uses_heroes_outside_my_pool(strategist):
+    out = {lane: ["H00", "H10", "H14"] for lane in LANES}
+    steps = strategist.flow(results(*chances(0)), 1, PLAN, out=out)["steps"]
+    assert not {"H00", "H10", "H14"} & {step["hero"] for step in steps if step["side"] == 1 and step["kind"] == "pick"}
 
 
 def test_parallel_requests_do_not_mix(strategist):
@@ -108,3 +148,4 @@ def test_evaluation_ignores_later_results(games, monkeypatch):  # noqa: F811
     before, after = (evaluate(g, HEROES, *fitted, "2026-03-01", until) for g in (games, changed))
     assert all(a.equals(b) for a, b in zip(before, after))
     assert len(before[0]) == 4 and before[1].kasus.sum() == before[2].kasus.sum() > 0
+    assert ((0 < before[3].tertebak) & (before[3].tertebak <= before[3].ban)).all()

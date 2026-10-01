@@ -98,7 +98,7 @@ In the test period, teams that picked more of the top 3 recommendations than the
 
 ### Draft strategies
 
-![Strategy page with ranked strategies, a plan per turn, and a backup plan](docs/strategi.jpg)
+![Strategy page with the likely first moves of the opponent and the draft of both teams, turn by turn](docs/strategi.jpg)
 
 The "Strategi" menu prepares a draft before the match. Choose your team, then pick one of the proposed strategies or set your own goal: get a hero ("Dapatkan") or keep it from the opponent ("Cegah lawan").
 
@@ -109,7 +109,10 @@ The "Strategi" menu prepares a draft before the match. Choose your team, then pi
 | **Ban**, or **Ambil lebih dulu** (take first) | Keep a hero away from the opponent | Weak |
 | **Flex** | Take a hero that fits two roles and decide its role last | Weak |
 
-- **The plan** lists your ten turns. Yellow turns are the strategy itself; the others are recommendations you can change. A backup plan follows in case the hero is gone.
+- **The first moves of the opponent** come first: the heroes they are most likely to ban in bans 1-3 and to take with their first pick turns, given your plan.
+- **The draft flow** ("Alur draft kedua tim") shows all 20 turns of both teams. Opponent turns show the most likely move and its chance at that turn. Yellow turns are the strategy itself, and your other turns are recommendations.
+- **How far to trust the opponent turns:** in the test period, the five most likely heroes covered 64% of the real bans 1-3, but only 26% of bans 4-5. Pick turns cannot be checked, because the pick order is not recorded.
+- **What if:** click another option, or click a turn and choose any hero. The turns after it are worked out again, so you can see how your plan holds up when the opponent does something else.
 - **"Berhasil"** (success) is how often the plan works in 400 simulated drafts. In the test period the simulated chances were close to what happened. For heroes that are banned often, success can be about 5 points too high.
 - **"Poin"** (points) is the estimated gain in win chance, compared with both teams drafting as usual.
 - **Hero pool:** cross out heroes your players are not ready to use, or add new ones. These changes stay in your browser.
@@ -215,7 +218,7 @@ Run the tests with `uv run pytest`.
 
 ## Limitations
 
-- **Pick order is unknown.** Liquipedia records picks by role, not by turn, so first picks cannot be predicted. Strategies assume the usual tournament turn order and that contested heroes are picked first.
+- **Pick order is unknown.** Liquipedia records picks by role, not by turn, so first picks cannot be predicted. Strategies assume the usual tournament turn order and that contested heroes are picked first, so the pick turns in the draft flow are an estimate that cannot be checked.
 - **Lineups are derived from rosters** and recorded substitutions, because the players of each game are not listed. Some may be wrong.
 - **Habit percentages are not advice.** They show how likely a hero is to be picked, not how good it is. For that, use the recommendations.
 
