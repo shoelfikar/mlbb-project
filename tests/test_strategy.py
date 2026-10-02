@@ -7,6 +7,7 @@ from test_model import HEROES
 
 from mlbb import model
 from mlbb.heroes import LANES
+from mlbb.meta import PRIORITY
 from mlbb.strategy import ORDER, Simulation, Strategist, evaluate, first_shares
 
 SIZE = len(HEROES)
@@ -101,6 +102,51 @@ def test_flow_covers_both_teams(strategist, me):
     assert flow["first"]["bans"] and all(0 < move["p"] <= 1 for moves in flow["first"].values() for move in moves)
 
 
+@pytest.mark.parametrize("me", [0, 1])
+def test_trades_for_priority_heroes(games, me):  # noqa: F811
+    weight = np.zeros(SIZE)
+    weight[[0, 14, 18, 22]] = 0.3, 0.05, 0.05, 0.05  # EXP, jungle, mid, gold
+    strategist, data = Strategist(games, HEROES, weight), results(*chances(0))
+    rows = strategist.plan(data, me, priority={"added": ["H00", "H01"]})["meta"]["rows"]
+    assert {"H00", "H01"} <= {row["hero"] for row in rows}
+    # H00 is worth most and everyone wants it, so banning it beats letting the opponent open with it.
+    row = next(row for row in rows if row["hero"] == "H00")
+    assert row["playable"] and 0 < row["open"] <= 1 and row["options"]
+    assert (row["options"][0]["points"] > row["ban_points"]) == (me == 0)
+    for plan in row["options"]:
+        pair = [x["hero"] for x in plan["pair"]]
+        assert "H00" not in pair and len({x["lane"] for x in plan["pair"]}) == 2
+        assert plan["heroes"] == (pair if me else ["H00", *pair]) and plan["foe"] == ("H00" if me else None)
+        steps = strategist.flow(data, me, {**plan, "spared": plan["leave"]})["steps"]
+        opening = steps[6]
+        assert opening["hero"] == "H00" and opening["side"] == 0 and opening["lane"] == "exp"
+        assert not {"H00", *pair} & {step["hero"] for step in steps if step["kind"] != "pick"}
+        if me:
+            assert opening["scenario"] and [step["hero"] for step in steps[7:9]] == pair
+
+
+def test_priority_list_can_be_changed(strategist):
+    data = results(*chances(0))
+    listed = lambda **change: [row["hero"] for row in strategist.plan(data, 1, priority=change)["meta"]["rows"]]
+    top = listed()
+    assert len(top) == PRIORITY and top[0] not in listed(out=[top[0]])
+    assert strategist.plan(data, 1, goal=("deny", "H00"))["meta"] is None
+
+
+def test_surprises_need_a_player_who_knows_the_hero(games):  # noqa: F811
+    weight = np.zeros(SIZE)
+    weight[SIZE - 1] = 0.2
+    strategist = Strategist(games, HEROES, weight)
+    strategist.meta.presence[SIZE - 1] = 0.01
+    lane = strategist.usual_lane[SIZE - 1]
+    players = ["", "", "", "", ""]
+    ask = lambda: [x["hero"] for x in strategist.plan(results(*chances(0)), 0, lineup=("a team", players))["meta"]["surprises"]]
+    assert ask() == []
+    players[lane] = "someone"
+    strategist.meta.habits["someone"] = np.where(np.arange(SIZE) == SIZE - 1, 3.0, 0)
+    assert ask() == [HEROES[-1]]
+
+
 def test_flow_adapts_to_the_opponent(strategist):
     data = results(*chances(0))
     lost = strategist.flow(data, 0, PLAN, locked={2: "H00"})["steps"]
@@ -147,5 +193,5 @@ def test_evaluation_ignores_later_results(games, monkeypatch):  # noqa: F811
     changed.loc[changed.date >= until, "winner"] = 1
     before, after = (evaluate(g, HEROES, *fitted, "2026-03-01", until) for g in (games, changed))
     assert all(a.equals(b) for a, b in zip(before, after))
-    assert len(before[0]) == 4 and before[1].kasus.sum() == before[2].kasus.sum() > 0
+    assert len(before[0]) == 7 and before[1].kasus.sum() == before[2].kasus.sum() > 0
     assert ((0 < before[3].tertebak) & (before[3].tertebak <= before[3].ban)).all()
