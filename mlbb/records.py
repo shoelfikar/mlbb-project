@@ -90,7 +90,10 @@ def succeeded(strategy, names, game):
     """Whether the saved strategy got what it was after."""
     owner = strategy["me"] if strategy["kind"] != "deny" else 1 - strategy["me"]
     t = number_of(game, names[owner])
-    found = any(game[f"t{t}_{lane}"] in strategy["heroes"] for lane in LANES)
+    picks = {game[f"t{t}_{lane}"] for lane in LANES}
+    if strategy["kind"] == "meta":
+        return picks >= set(strategy["heroes"])
+    found = not picks.isdisjoint(strategy["heroes"])
     return found != (strategy["kind"] == "deny")
 
 

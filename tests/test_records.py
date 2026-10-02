@@ -98,3 +98,9 @@ def test_records_survive_a_restart(tmp_path):
     for win in (0.4, 0.6):
         records.save(path, "empty", {"teams": []}, "2026-01-20", win)
     assert [r["win"] for r in records.load(path)] == [0.4, 0.6]
+
+
+def test_a_trade_needs_every_hero():
+    names, game = ["a", "b"], {"team1": "a", "team2": "b", **{f"t{t}_{lane}": f"{t}{lane}" for t in (1, 2) for lane in LANES}}
+    trade = lambda *heroes: records.succeeded({"me": 1, "kind": "meta", "heroes": heroes}, names, game)
+    assert trade("2mid", "2exp") and not trade("2mid", "1exp")

@@ -100,7 +100,22 @@ In the test period, teams that picked more of the top 3 recommendations than the
 
 ![Strategy page with the likely first moves of the opponent and the draft of both teams, turn by turn](docs/strategi.jpg)
 
-The "Strategi" menu prepares a draft before the match. Choose your team, then pick one of the proposed strategies or set your own goal: get a hero ("Dapatkan") or keep it from the opponent ("Cegah lawan").
+The "Strategi" menu prepares a draft before the match. Choose your team, then start from the current meta, pick another proposed strategy, or set your own goal: get a hero ("Dapatkan") or keep it from the opponent ("Cegah lawan").
+
+#### Priority heroes and what to trade for them
+
+![Priority heroes with the two best answers to each, and whether to ban it or let it go](docs/pertukaran.jpg)
+
+The list holds the eight heroes that are picked and banned most right now, from all tournaments, with recent games counting more. You can add and remove heroes.
+
+- **Second pick:** if the opponent first-picks this hero, which two heroes are worth taking in return?
+- **First pick:** if you first-pick this hero and the opponent answers with two, which two should you add? "Tukar side" switches between both views.
+- **The verdict** compares letting the hero go ("Layak dilepas") or first-picking it ("Layak first pick") with banning it ("Lebih baik ban"), going for the same two heroes in both cases. "Seimbang" means the difference is under half a point.
+- **"Kejutan"** (surprise) marks pairs with a hero your player knows well, but that is rare in the meta or that your team has not picked in its last 20 games. **"Jarang dipasangkan"** marks two popular heroes that teams rarely pick together.
+
+Click a pair to see all 20 turns of that scenario. This is weak evidence: teams with the more valuable priority heroes won more often than their strength predicted in the validation period, but this was not proven in the test period. Surprises were not proven in either period. The values do not include counters between specific heroes.
+
+#### Other strategies
 
 | Strategy | Idea | Evidence |
 |---|---|---|
@@ -208,6 +223,7 @@ Liquipedia API -> fetch -> parse -> features -> model -> predict -> app
 | [`predict.py`](mlbb/predict.py) | Turns a draft state into percentages |
 | [`analysis.py`](mlbb/analysis.py) | Computes win chances, draft strength, and the rubric |
 | [`recommend.py`](mlbb/recommend.py) | Ranks picks and bans by their estimated effect on the win chance |
+| [`meta.py`](mlbb/meta.py) | Finds the current priority heroes and the ones that would surprise an opponent |
 | [`strategy.py`](mlbb/strategy.py) | Simulates drafts to propose pre-match strategies |
 | [`records.py`](mlbb/records.py) | Saves predictions and scores them once the results are known |
 | [`series.py`](mlbb/series.py) | Computes the chance of winning a series from the score and format |

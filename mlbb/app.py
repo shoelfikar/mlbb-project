@@ -45,8 +45,9 @@ class PlayedGame(BaseModel):
 
 class ChosenStrategy(BaseModel):
     me: Literal[0, 1]
-    kind: Literal["get", "trade", "deny", "flex"]
-    heroes: Annotated[list[str], Field(min_length=1, max_length=2)]
+    kind: Literal["get", "trade", "deny", "flex", "meta"]
+    heroes: Annotated[list[str], Field(min_length=1, max_length=3)]
+    foe: str | None = None  # meta trade: the hero the opponent opens with
 
 
 class Draft(BaseModel):
@@ -67,12 +68,16 @@ class StrategyRequest(BaseModel):
     out: dict[Lane, list[str]] = {}  # heroes taken out of my players' pools
     added: dict[Lane, list[str]] = {}
     goal: Goal | None = None
+    priority_out: Annotated[list[str], Field(max_length=200)] = []  # changes to the list of meta heroes
+    priority_added: Annotated[list[str], Field(max_length=12)] = []
 
 
 class ShownPlan(BaseModel):
     how: Literal["ban", "take"]
-    heroes: Annotated[list[str], Field(min_length=1, max_length=2)]
+    heroes: Annotated[list[str], Field(min_length=1, max_length=3)]
     leave: Annotated[list[str], Field(max_length=3)] = []
+    spared: Annotated[list[str], Field(max_length=3)] = []  # heroes that nobody bans in this scenario
+    foe: str | None = None  # the hero the opponent opens with
 
 
 class FlowRequest(StrategyRequest):
@@ -128,7 +133,8 @@ def check(draft, teams, heroes):
                 return f"Hero tidak dikenal: {hero}"
             if used.count(hero) > 1:
                 return f"{hero} dipakai dua kali di draft yang sama"
-    return unknown(draft.strategy.heroes if draft.strategy else [], heroes)
+    chosen = draft.strategy
+    return unknown([*chosen.heroes, *([chosen.foe] if chosen.foe else [])] if chosen else [], heroes)
 
 
 def unknown(names, heroes):
@@ -173,9 +179,10 @@ def create_app(predictor, analyst, games, rosters, record_file=records.RECORDS):
     def prematch(request):
         """Check a strategy request; returns the predictions for an empty draft."""
         names = [hero for pool in (request.out, request.added) for heroes_ in pool.values() for hero in heroes_]
-        names += [request.goal.hero] if request.goal else []
+        names += [*request.priority_out, *request.priority_added, *([request.goal.hero] if request.goal else [])]
         if isinstance(request, FlowRequest):
-            names += [*request.plan.heroes, *request.plan.leave, *request.locked.values()]
+            names += [*request.plan.heroes, *request.plan.leave, *request.plan.spared, *request.locked.values()]
+            names += [request.plan.foe] if request.plan.foe else []
         if error := check(request.draft, teams, heroes) or unknown(names, heroes):
             raise HTTPException(422, error)
         sides = [side.model_copy(update={"picks": {}, "bans": []}) for side in request.draft.teams]
@@ -205,7 +212,9 @@ def create_app(predictor, analyst, games, rosters, record_file=records.RECORDS):
     @app.post("/api/strategy")
     def strategy(request: StrategyRequest):
         goal = (request.goal.kind, request.goal.hero) if request.goal else None
-        return strategist.plan(prematch(request), request.me, request.out, request.added, goal)
+        results, mine = prematch(request), request.draft.teams[request.me]
+        return strategist.plan(results, request.me, request.out, request.added, goal, (mine.team, mine.players),
+                               {"out": request.priority_out, "added": request.priority_added})
 
     @app.post("/api/strategy/flow")
     def strategy_flow(request: FlowRequest):

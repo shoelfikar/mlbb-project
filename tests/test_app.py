@@ -87,12 +87,15 @@ def test_strategies_ignore_the_current_draft(client):
     started["teams"][1]["bans"] = ["H01"]
     empty = ask().json()
     assert set(empty["pool"]) == set(LANES) and ask(draft=started).json() == empty
+    row = ask(priority_added=["H03"]).json()["meta"]["rows"]
+    assert "H03" in [x["hero"] for x in row] and ask(priority_added=["Zilong"]).status_code == 422
     goal = ask(goal={"kind": "deny", "hero": "H03"}).json()["plans"]
     assert goal and all(plan["kind"] == "deny" and plan["heroes"] == ["H03"] for plan in goal)
     flow = lambda **change: client.post("/api/strategy/flow", json={"draft": started, "me": 0, "plan": {"how": "ban", "heroes": ["H03"]}} | change)
     body = flow(locked={"2": "H05"}).json()
     assert [step["hero"] for step in body["steps"][:2]] == ["H03", "H05"] and 0 < body["win"] < 1 and 0 < body["draft"] < 1
-    for bad in ({"locked": {"21": "H05"}}, {"locked": {"2": "Zilong"}}, {"plan": {"how": "ban", "heroes": ["Zilong"]}}):
+    for bad in ({"locked": {"21": "H05"}}, {"locked": {"2": "Zilong"}}, {"plan": {"how": "ban", "heroes": ["Zilong"]}},
+                {"plan": {"how": "take", "heroes": ["H03"], "foe": "Zilong"}}):
         assert flow(**bad).status_code == 422
     for bad in ({"goal": {"kind": "get", "hero": "Zilong"}}, {"out": {"mid": ["Zilong"]}}, {"me": 2}):
         assert ask(**bad).status_code == 422
