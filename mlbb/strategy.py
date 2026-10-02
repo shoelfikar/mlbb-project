@@ -6,15 +6,16 @@ heroes are picked first; `evaluate` checks the outcome (who ends up with a hero)
 
 from collections import defaultdict, deque
 from copy import copy
-from itertools import combinations
+from itertools import combinations, permutations, product
+from math import prod
 
 import numpy as np
 import pandas as pd
 
 from mlbb import model
-from mlbb.analysis import HERO_SCALE, Matches, compare, forward, monthly_fits
+from mlbb.analysis import HERO_SCALE, RUBRIC, Matches, compare, forward, monthly_fits
 from mlbb.heroes import LANES
-from mlbb.meta import HABIT_DECAY, MASTERED, OFF_META, UNUSED_GAMES, Meta
+from mlbb.meta import HABIT_DECAY, MASTERED, OFF_META, UNUSED_GAMES, Drafts, Habits, Records, Reference, regions, replies
 from mlbb.recommend import POINTS, REALISTIC, ban_gains, lane_chances, pick_gains
 
 # Turn order, 0 = blue (first pick). The same order as ORDER on the draft board.
@@ -38,6 +39,18 @@ DISTRACTION = 0.03
 # Result of `evaluate` on the validation and test data; "data" needs proof on both.
 EVIDENCE = {"get": "data", "trade": "bukti lemah", "deny": "bukti lemah", "flex": "bukti lemah", "meta": "bukti lemah"}
 FIRST_PICK = 6  # turn index of the first pick
+
+# Game plans. How strongly the heroes of one team change what the other team picks. The guesses of `reality` are as good
+# with it as without it; it is here because the scenario tree is about answers.
+REACTION = 0.5
+# How much a hero's win value counts next to how often top teams use it. Not measurable, because both teams of a real
+# draft think about value too; at 5 the best and the worst meta hero differ by a factor of four.
+TASTE = 5
+PRIORITY = 10  # heroes on the priority list before the user changes it
+SEAT = 0.12  # a hero fits a lane that has at least this share of its games
+BRANCHES, ANSWERS, GAME_PLANS = 4, 2, 3
+RARE = 0.75  # picked together less often than this share of what their popularity suggests
+PHASE_POINTS = 1.5  # difference between early and late game that is worth mentioning, in points
 
 
 def first_shares(games, heroes, days, half_life=10):
@@ -84,14 +97,16 @@ class Simulation:
         """Log weight of each hero for the second-phase bans of `side`, given the opponent's open lanes."""
         return np.log(FILLED_ROLE + (1 - FILLED_ROLE) * open_lanes @ self.role[1 - side])
 
-    def _pick(self, turn, side, free, open_lanes):
+    def _pick(self, turn, side, free, open_lanes, react=0):
         """(hero, lane) per run: the favorite of each open lane, then the lane whose hero is contested most."""
-        best = np.where(free[:, None], self.want[:, side], -np.inf).argmax(-1)
+        best = np.where(free[:, None], self.want[:, side] + react, -np.inf).argmax(-1)
         lane = np.where(open_lanes, URGENCY * self.contest[best] + self.lane_luck[:, turn], -np.inf).argmax(1)
         return best[np.arange(len(best)), lane], lane
 
-    def next(self, turn, free, lanes):
-        """Chances (lane, hero) of the next move, given the heroes and lanes still open; bans use a single row."""
+    def next(self, turn, free, lanes, react=0):
+        """Chances (lane, hero) of the next move, given the heroes and lanes still open; bans use a single row.
+
+        `react` is a log weight per hero: how the heroes on the board change what this side picks."""
         kind, side = ORDER[turn]
         if kind != "pick":
             rate = self.ban_rate[int(kind == "ban2"), side]
@@ -99,15 +114,14 @@ class Simulation:
                 rate = rate + self.role_weight(side, lanes[1 - side])
             p = np.where(free, np.exp(rate), 0)[None]
             return p / p.sum()
-        hero, lane = self._pick(turn, side, free[None], lanes[side][None])
+        hero, lane = self._pick(turn, side, free[None], lanes[side][None], react)
         p = np.zeros(self.want.shape[2:])
         np.add.at(p, (lane, hero), 1 / len(hero))
         return p
 
-    def run(self, me=0, leave=(), skip=(), ban=(), take=(), spared=(), foe=None):
+    def run(self, me=0, leave=(), skip=(), ban=(), take=()):
         """Side `me` follows a plan: heroes it will not ban, will not pick, bans first, and (hero, lane) picks in order.
 
-        For a what-if, nobody bans the `spared` heroes, and the opponent opens its picks with `foe` (hero, lane).
         Returns (run, hero) arrays: who owns it (0 nobody, 1 blue, 2 red), who banned it, and the turn it was gone.
         """
         runs, size = len(self.want), len(self.contest)
@@ -122,7 +136,7 @@ class Simulation:
                 score = np.where(free, self.ban[:, int(kind == "ban2"), side], -np.inf)
                 if kind == "ban2":
                     score = score + self.role_weight(side, lanes[:, 1 - side])
-                score[:, [*spared, *(leave if mine else ())]] = -np.inf
+                score[:, list(leave if mine else ())] = -np.inf
                 hero = score.argmax(1)
                 for h in reversed(ban if mine else ()):
                     hero = np.where(free[:, h], h, hero)
@@ -135,9 +149,6 @@ class Simulation:
                 for h, wanted in reversed(take if mine else ()):
                     possible = free[:, h] & lanes[:, side, wanted]
                     hero, lane = np.where(possible, h, hero), np.where(possible, wanted, lane)
-                if foe and not mine and lanes[0, side].all():
-                    possible = free[:, foe[0]]
-                    hero, lane = np.where(possible, foe[0], hero), np.where(possible, foe[1], lane)
                 owner[rows, hero] = side + 1
                 lanes[rows, side, lane] = False
             gone[rows, hero] = turn
@@ -145,12 +156,15 @@ class Simulation:
 
 
 class Strategist:
-    def __init__(self, games, heroes, weight):
-        self.heroes, self.weight = heroes, weight
+    def __init__(self, games, heroes, analyst):
+        self.heroes, self.weight, self.analyst = heroes, analyst.hero_weight, analyst
         self.index = {hero: i for i, hero in enumerate(heroes)}
         tomorrow = str((pd.Timestamp(games.date.max()) + pd.Timedelta(days=1)).date())
         self.first = first_shares(games, heroes, [tomorrow])[tomorrow]
-        self.meta = Meta(games, heroes)
+        drafts, groups = Drafts(games, heroes), regions(games)
+        self.references = {name: Reference(drafts, rows) for name, rows in groups.items()}
+        self.replies = {name: replies(drafts, rows) for name, rows in groups.items()}
+        self.records, self.habits = Records(drafts), Habits(games, heroes)
         # Lane where each hero is usually played, for heroes that a team hardly ever uses.
         self.usual_lane = np.array([pd.concat([games[f"t{t}_{lane}"] for t in (1, 2)]).value_counts().reindex(heroes, fill_value=0)
                                     for lane in LANES]).argmax(0)
@@ -158,19 +172,17 @@ class Strategist:
     def _array(self, chances):
         return np.array([chances.get(hero, 0.0) for hero in self.heroes])
 
-    def plan(self, results, me, out=None, added=None, goal=None, lineup=None, priority=None):
-        """Strategies for side `me` (0 blue, 1 red), most promising first.
+    def plan(self, results, me, out=None, added=None, goal=None):
+        """Single goals for side `me` (0 blue, 1 red), most promising first.
 
         `results` are the pre-match predictions of both teams, `out` and `added` are {lane: heroes} changes to my
         hero pool, and `goal` is ("get" or "deny", hero) to work out one goal instead of proposing strategies.
-        `lineup` is (my team, my players) to find surprises, `priority` the {"out", "added"} changes to the meta list.
         """
         ready = self._prepare(results, me, out or {}, added or {})
         found = ready._goal(*goal) if goal else ready._proposals()
-        return {"pool": ready.pool, "plans": sorted(found, key=lambda plan: -plan["points"]),
-                "meta": None if goal else ready._meta(*(lineup or ("", [""] * len(LANES))), **(priority or {}))}
+        return {"pool": ready.pool, "plans": sorted(found, key=lambda plan: -plan["points"])}
 
-    def _prepare(self, results, me, out, added):
+    def _prepare(self, results, me, out, added, region="semua"):
         """A copy of this object for one request, because the server answers requests in parallel."""
         self = copy(self)
         picks = np.array([[self._array(result["picks"][lane]) for lane in LANES] for result in results])
@@ -188,6 +200,16 @@ class Strategist:
         self.gains = pick_gains(self.mine, self.weight)  # (lane, hero)
         self.lane = np.where(np.isfinite(self.gains).any(0), self.gains.argmax(0), self.usual_lane)
         self.usual = self.sim.run(me)
+
+        self.region = region if region in self.references else "semua"
+        self.ref = self.references[self.region]
+        # Heroes that no player of mine wants to use, whatever the lane.
+        crossed = [{self.index[hero] for hero in out.get(lane, ())} for lane in LANES]
+        self.seats = np.array([[self.ref.lanes[i, h] >= SEAT and h not in crossed[i] for h in range(len(self.heroes))]
+                               for i in range(len(LANES))])
+        for i, lane in enumerate(LANES):
+            self.seats[i, [self.index[hero] for hero in added.get(lane, ())]] = True
+        self.known_seats = {}  # `_seated` is asked for the same heroes many times
         return self
 
     def _goal(self, kind, hero):
@@ -247,62 +269,6 @@ class Strategist:
         value = lambda owner: ((owner == self.me + 1) @ self.weight - (owner == 2 - self.me) @ self.weight).mean()
         return round(float(POINTS * (value(run[0]) - value(self.usual[0]))), 1)
 
-    def _meta(self, team, players, out=(), added=()):
-        """For every priority hero: what to answer when the opponent opens with it, or what to add when I do."""
-        meta, everyone = self.meta, np.arange(len(self.heroes))
-        # Every lane has a realistic hero, so its best gain shows the value of the usual choice.
-        best = self.gains.argmax(1)
-        gain = self.weight - (self.weight[best] - self.gains[np.arange(len(LANES)), best])[self.lane]
-        chance = self.mine[self.lane, everyone]
-        reasons = np.array([meta.presence < OFF_META, meta.unused(team)])
-        ready = np.array([meta.mastered(player) for player in players])[self.lane, everyone]
-        order = [h for h in np.argsort(-gain, kind="stable") if gain[h] > 0 and chance[h]]
-        surprises = [h for h in order if ready[h] and reasons[:, h].any()][:6]
-        regular = [h for h in order if chance[h] >= REALISTIC][:7]
-        why = lambda h: [name for name, true in zip(("meta", "kebiasaan"), reasons[:, h]) if true] if h in surprises else []
-        info = lambda h: {"hero": self.heroes[h], "lane": LANES[self.lane[h]], "points": round(float(POINTS * gain[h]), 1), "why": why(h)}
-
-        rows = []
-        for hero in meta.priority(*([self.index[name] for name in names] for names in (out, added))):
-            gone = self.sim.run(self.me, leave=[hero], skip=[hero])
-            is_open = gone[2][:, hero] >= FIRST_PICK
-            lane = self.lane[hero] if self.me == 0 else self.theirs[:, hero].argmax()
-            row = {"hero": self.heroes[hero], "lane": LANES[lane], "pick": round(float(meta.pick[hero]), 3),
-                   "ban": round(float(meta.ban[hero]), 3), "open": round(float(is_open.mean()), 3),
-                   "ban_points": None, "options": []}
-            if self.me == 0:
-                row["playable"] = bool(chance[hero] >= REALISTIC)
-                take, foe = [(hero, lane)], None
-                owner, _, turn = self.sim.run(0, leave=[hero], take=take, spared=[hero])
-                row["replies"] = self._top(((owner == 2) & np.isin(turn, (FIRST_PICK + 1, FIRST_PICK + 2))).mean(0), 3)
-            else:
-                row["playable"] = True
-                take, foe = [], (hero, lane)
-                row["taken"] = round(float((gone[2][is_open, hero] == FIRST_PICK).mean()), 3) if is_open.any() else 0.0
-            used = {self.lane[hero]} if self.me == 0 else set()
-            fits = lambda pair: hero not in pair and len({*used, *self.lane[list(pair)]}) == len(used) + 2
-            ranked = lambda pairs, n: sorted(filter(fits, pairs), key=lambda pair: -gain[list(pair)].sum())[:n]
-            pairs = ranked(combinations(regular, 2), 6)
-            pairs += [pair for pair in ranked([(s, r) for s in surprises[:4] for r in regular if r != s], 3)
-                      if set(pair) not in map(set, pairs)]
-            for pair in pairs if row["playable"] else ():
-                goal = [h for h, _ in take] + list(pair)
-                run = self.sim.run(self.me, leave=[hero, *pair], take=take + [(h, self.lane[h]) for h in pair], spared=[hero], foe=foe)
-                plan = self._describe("meta", goal, run, lambda owner: (owner[:, goal] == self.me + 1).all(1), leave=[hero, *pair], take=goal)
-                row["options"].append(plan | {"foe": self.heroes[hero] if foe else None, "pair": [info(h) for h in pair],
-                                              "surprise": meta.rare(*pair) or any(map(why, pair))})
-            row["options"].sort(key=lambda plan: -plan["points"])
-            if row["options"]:
-                # Banning the hero and still going for the same two heroes, so that only the ban differs.
-                pair = [self.index[x["hero"]] for x in row["options"][0]["pair"]]
-                row["ban_points"] = self._points(self.sim.run(self.me, ban=[hero], leave=pair, take=[(h, self.lane[h]) for h in pair]))
-            # The two best answers, and the best one the opponent will not expect.
-            best, rest = row["options"][:2], sorted(row["options"][2:], key=lambda plan: not any(x["why"] for x in plan["pair"]))
-            known = any(x["why"] for plan in best for x in plan["pair"])
-            row["options"] = best + ([] if known else [plan for plan in rest if plan["surprise"]][:1])
-            rows.append(row)
-        return {"rows": rows, "surprises": [info(h) for h in surprises]}
-
     def _describe(self, kind, heroes, run, done, leave=(), ban=(), take=()):
         names = lambda found: [self.heroes[h] for h in found]
         lane = self.lane if take else self.theirs.argmax(0)
@@ -318,77 +284,275 @@ class Strategist:
             "points": self._points(run), "evidence": EVIDENCE[kind],
             "leave": names(leave), "backup": backup}
 
-    def flow(self, results, me, plan, out=None, added=None, locked=None):
-        """The whole draft turn by turn: what the opponent will most likely do, and how my plan answers.
+    # ---------- game plans ----------
 
-        `plan` holds "how", "heroes", "leave", and "foe" from `plan()`. A meta trade also has "spared": the heroes
-        that nobody bans in this scenario. `locked` is {turn: hero} for turns the user decided. Every turn assumes that the turns before it went as shown.
+    def game(self, results, me, out=None, added=None, region="semua", fixed=None, priority=None, lineup=None):
+        """Complete game plans for side `me`: who bans what, and a tree of the first picks of both teams.
+
+        `region` names the teams whose habits are the example. `fixed` is {hero: status} set by the user, with status
+        "ban" (I ban it), "foe ban", "open" (nobody bans it), "take" (I pick it early), or "foe" (the opponent does).
+        `priority` holds the {"out", "added"} changes to the list, `lineup` is (my team, my players) to find a surprise.
         """
-        self = self._prepare(results, me, out or {}, added or {})
+        self = self._prepare(results, me, out or {}, added or {}, region)
+        self.fixed = {status: [self.index[hero] for hero, s in (fixed or {}).items() if s == status]
+                      for status in ("ban", "foe ban", "open", "take", "foe")}
+        change = {kind: [self.index[hero] for hero in (priority or {}).get(kind, ())] for kind in ("out", "added")}
+        top = [h for h in np.argsort(-self.ref.presence, kind="stable") if h not in change["out"]][:PRIORITY]
+        top += [h for h in dict.fromkeys([*change["added"], *sum(self.fixed.values(), [])]) if h not in top]
+        # Chance that the opponent bans each hero in the first phase when I leave it open.
+        _, banned, gone = self.usual
+        self.risk = ((gone < FIRST_PICK) & (banned == 2 - me)).mean(0)
+        self.surprises = self._surprises(*(lineup or ("", [""] * len(LANES))))
+
+        never = {*self.fixed["ban"], *self.fixed["foe ban"]}
+        openings = (self.fixed["take"][:1] if me == 0 else self.fixed["foe"][:1]) or [h for h in top if h not in never]
+        plans, seen = [], set()
+        for opening in openings:
+            plan = self._game_plan(opening)
+            # Plans with the same bans and the same opening are the same plan.
+            key = plan and (frozenset(plan["bans"]), plan["first"] or plan["bait"])
+            if plan and key not in seen:
+                seen.add(key)
+                plans.append(plan)
+        plans.sort(key=lambda plan: -plan.pop("score"))
+        # Three plans that open differently, because the same opening with another ban is hardly a plan B.
+        names, shown = set(), []
+        for plan in plans:
+            if (name := plan["first"] or plan["bait"]) not in names:
+                names.add(name)
+                shown.append(plan)
+        return {"region": self.region, "games": self.ref.games, "plans": shown[:GAME_PLANS], "heroes": [
+            {"hero": self.heroes[h], "lanes": [LANES[i] for i in np.argsort(-self.ref.lanes[:, h]) if self.ref.lanes[i, h] >= SEAT],
+             "pick": round(float(self.ref.pick[h]), 3), "ban": round(float(self.ref.ban[h]), 3)} for h in top]}
+
+    def _game_plan(self, opening):
+        """The plan built around one opening: my first pick when I am blue, the hero I leave to the opponent when red."""
+        me, fixed = self.me, self.fixed
+        free = np.ones(len(self.heroes), bool)
+        free[[*fixed["ban"], *fixed["foe ban"]]] = False
+        keep = {opening, *fixed["open"], *fixed["take"], *fixed["foe"]}
+        likely = np.where(free, self.sim.next(1 - me, free, np.ones((2, len(LANES)), bool))[0], -1)
+        theirs = fixed["foe ban"][:3]
+        theirs += [h for h in np.argsort(-likely, kind="stable") if likely[h] > 0 and h not in keep][:3 - len(theirs)]
+        free[theirs] = False
+        start = ([opening], []) if me == 0 else ([], [opening])
+        if me == 0 and not self._seated([opening]):
+            return None
+        # First the heroes I am after, then ban the most dangerous of the others.
+        moves = self._opponent_moves(*start, free)
+        goal = moves and self._pairs(*moves[0][1:], free)
+        if not goal:
+            return None
+        mine = fixed["ban"][:3]
+        threat = self._threat(free, start[0], [], np.ones(len(LANES), bool))
+        mine += [h for h in np.argsort(-threat, kind="stable") if h not in {*keep, *goal[0], *mine} and free[h]][:3 - len(mine)]
+        free[mine] = False
+
+        branches, value = [], 0.0
+        moves = [(*move, pairs) for move in self._opponent_moves(*start, free) if (pairs := self._pairs(*move[1:], free))]
+        if not moves:
+            return None
+        for p, own, foe, pairs in moves:
+            branches.append({"p": round(p, 3), "foe": [self._name(h) for h in foe],
+                             "answers": [self._answer(own, foe, pair, free) for pair in pairs]})
+            value += p * (self.weight[[*own, *pairs[0]]].sum() - self.weight[foe].sum())
+        # A red plan is named after what the opponent will most likely open with.
+        bait = None if me == 0 else branches[0]["foe"][0]["hero"]
+        value /= sum(branch["p"] for branch in branches) or 1
+        _, own, foe, (aim, *_) = moves[0]
+        backup = []
+        for hero in aim:
+            free[hero] = False
+            if other := self._pairs(own, foe, free)[:1]:
+                backup.append({"hero": self.heroes[hero], "risk": round(float(self.risk[hero]), 3), "heroes": [self.heroes[h] for h in other[0]]})
+            free[hero] = True
+        lanes = self._seated([*own, *aim])
+        surprise = next((x for h, x in self.surprises if free[h] and h not in {*own, *foe, *aim} and self.lane[h] not in lanes), None)
+        names = lambda found: [self.heroes[h] for h in found]
+        # When the opening is likely to be banned, a good outcome is less likely; a bad one is not better for it.
+        risk = float(self.risk[opening]) if me == 0 and opening not in fixed["take"] else 0.0
+        return {"score": value * (1 - risk) if value > 0 else value, "bans": names(mine), "foe_bans": names(theirs),
+                "first": names([opening])[0] if me == 0 else None, "bait": bait, "risk": round(risk, 3),
+                "goal": names(aim), "branches": branches, "backup": backup, "surprise": surprise}
+
+    def _opponent_moves(self, own, foe, free):
+        """[(chance, my heroes, opponent heroes)] until my next two picks: one pick when I am red, two when blue."""
+        lanes = np.ones((2, len(LANES)), bool)
+        lanes[self.me, list(self._seated(own) or ())] = False
+        wanted = self.fixed["foe"][:2 - self.me]
+        out = []
+        p = self._next(FIRST_PICK + 1 - self.me, own, [], free, lanes)
+        first = wanted[:1] or [h for h in np.argsort(-p.sum(0), kind="stable")[:BRANCHES] if p[:, h].any()]
+        # The bait of a plan is always worth a branch.
+        first += [h for h in foe if h not in first and p[:, h].any() and not wanted]
+        for h in first:
+            theirs = [h]
+            if self.me == 0:
+                left, seats = free.copy(), lanes.copy()
+                left[h] = False
+                seats[1, p[:, h].argmax() if p[:, h].any() else self.usual_lane[h]] = False
+                theirs += wanted[1:] or [int(self._next(FIRST_PICK + 2, own, [h], left, seats).sum(0).argmax())]
+            # The same two heroes in the other order are the same scenario.
+            same = next((move for move in out if {*move[2]} == {*theirs}), None)
+            if same:
+                same[0] += float(p[:, h].sum())
+            else:
+                out.append([float(p[:, h].sum()), own, theirs])
+        return sorted(out, key=lambda move: -move[0])
+
+    def _next(self, turn, own, foe, free, lanes):
+        """Chances of the opponent's next pick, given the heroes of both teams."""
+        left = free.copy()
+        left[[*own, *foe, *(h for h in self.fixed["take"] if h not in own)]] = False
+        react = REACTION * np.log(self.ref.lift[1 - self.me][own]).sum(0) if own else 0
+        return self.sim.next(turn, left, lanes, react)
+
+    def _seated(self, heroes):
+        """The best lane for each of my heroes, or None when they do not fit together."""
+        key = tuple(heroes)
+        if key not in self.known_seats:
+            options = [[(lane, self.ref.lanes[lane, h] + 0.01) for lane in np.flatnonzero(self.seats[:, h])] for h in heroes]
+            fits = [seats for seats in product(*options) if len({lane for lane, _ in seats}) == len(seats)]
+            best = max(fits, key=lambda seats: prod(share for _, share in seats), default=None)
+            self.known_seats[key] = None if best is None else tuple(int(lane) for lane, _ in best)
+        return self.known_seats[key]
+
+    def _appeal(self, side, own, foe):
+        """How attractive each hero is for a side: how often top teams end up with it in this position, and its win value."""
+        most = sorted(foe, key=lambda h: -self.ref.presence[h])
+        return np.log(self.ref.wanted(side, most, own)) + TASTE * self.weight
+
+    def _pairs(self, own, foe, free):
+        """My best two heroes to add, for up to ANSWERS different answers."""
+        appeal = np.where(free, self._appeal(self.me, own, foe), -np.inf)
+        appeal[[*own, *foe]] = -np.inf
+        must = [h for h in self.fixed["take"] if np.isfinite(appeal[h])][:2]
+        likely = [h for h in np.argsort(-appeal, kind="stable")[:14] if np.isfinite(appeal[h])]
+        score = lambda pair: appeal[list(pair)].sum() + np.log(self.ref.mates[pair])
+        found = sorted((pair for pair in combinations(dict.fromkeys([*must, *likely]), 2)
+                        if set(must) <= {*pair} and self._seated([*own, *pair])), key=lambda pair: -score(pair))
+        if not found:
+            return []
+        # The second answer should help when the first is not available, so it shares at most one hero.
+        return [found[0], *[pair for pair in found[1:] if len({*pair} & {*found[0]}) < 2][:ANSWERS - 1]]
+
+    def _threat(self, free, own, foe, open_lanes):
+        """How much I want each hero gone: wanted by top teams on the other side and by this opponent, and valuable."""
+        team = np.maximum(self.sim.role[1 - self.me] * self.theirs.sum(0), 1e-4)[open_lanes].sum(0)
+        fits = open_lanes @ self.ref.lanes
+        return np.where(free, 0.5 * (self._appeal(1 - self.me, foe, own) + np.log(team)) + 0.5 * TASTE * self.weight
+                        + np.log(FILLED_ROLE + (1 - FILLED_ROLE) * fits), -np.inf)
+
+    def _name(self, h):
+        return {"hero": self.heroes[h], "lane": LANES[self.ref.lanes[:, h].argmax()]}
+
+    def _answer(self, own, foe, pair, free):
+        """My two picks with the facts behind them, and how the draft probably continues."""
+        me, team = self.me, [*own, *pair]
+        lanes = dict(zip(team, self._seated(team)))
+        record = lambda table, a, b: [int(table[0, a, b]), int(table[1, a, b])]
+        rival = max(foe, key=lambda h: self.ref.presence[h])
+        left = free.copy()
+        left[[*own, *foe]] = False
+        open_lanes = np.ones((2, len(LANES)), bool)
+        for h in foe:
+            open_lanes[1 - me, self.theirs[:, h].argmax()] = False
+        # What the opponent would do with these heroes if I left them.
+        turn = FIRST_PICK + 3 + 2 * (1 - me)
+        target = self._next(turn if ORDER[turn][1] != me else turn + 1, own, foe, left, open_lanes).sum(0)
+        heroes = [{"hero": self.heroes[h], "lane": LANES[lanes[h]], "known": bool(self.mine[lanes[h], h] >= REALISTIC),
+                   "rival": self.heroes[rival], "reply": [int(n) for n in self.replies[self.region][me, :, rival, h]],
+                   "versus": record(self.records.versus, h, rival), "target": round(float(target[h]), 3)} for h in pair]
+        points = POINTS * np.array([self.analyst.phase_weight[phase][team].sum() for phase in ("early", "late")])
+        front = self.analyst.rubric[list(RUBRIC).index("frontline")]
+        names = lambda found: [self.heroes[h] for h in found]
+        return {
+            "heroes": heroes, "together": record(self.records.together, *pair), "rare": bool(self.ref.mates[pair] < RARE),
+            "team": names(team), "frontline": names([h for h in team if front[h] >= 2]),
+            "magic": names([h for h in team if self.analyst.magic[h] > 0.5]),
+            "phase": None if abs(points[1] - points[0]) < PHASE_POINTS else "late" if points[1] > points[0] else "early"}
+
+    def _surprises(self, team, players):
+        """[(hero, facts)]: valuable heroes my players know, but that the opponent will not expect."""
+        everyone = np.arange(len(self.heroes))
+        ready = np.array([self.habits.mastered(player) for player in players])[self.lane, everyone]
+        reasons = np.array([self.ref.presence < OFF_META, self.habits.unused(team)])
+        found = [h for h in np.argsort(-self.weight, kind="stable")
+                 if self.weight[h] > 0 and ready[h] and self.mine[self.lane[h], h] and reasons[:, h].any()]
+        return [(h, {"hero": self.heroes[h], "lane": LANES[self.lane[h]],
+                     "why": [name for name, true in zip(("meta", "kebiasaan"), reasons[:, h]) if true]}) for h in found]
+
+    def flow(self, results, me, plan=None, out=None, added=None, locked=None, region="semua"):
+        """The whole draft turn by turn: what the opponent will most likely do, and how I answer.
+
+        `plan` holds "how", "heroes", and "leave" of a single goal from `plan()`. `locked` is {turn: hero}, decided by
+        a game plan or the user. Every turn assumes that the turns before it went as shown.
+        """
+        self = self._prepare(results, me, out or {}, added or {}, region)
+        self.fixed = {"take": []}
+        plan, locked = plan or {"how": "take", "heroes": [], "leave": []}, {n - 1: self.index[hero] for n, hero in (locked or {}).items()}
         heroes, leave = ([self.index[hero] for hero in plan[key]] for key in ("heroes", "leave"))
-        spared, foe = [self.index[hero] for hero in plan.get("spared", ())], self.index.get(plan.get("foe"))
         ban, take = (heroes, []) if plan["how"] == "ban" else ([], heroes)
         free, lanes, steps = np.ones(len(self.heroes), bool), np.ones((2, len(LANES)), bool), []
+        own, foe = [], []
         for turn, (kind, side) in enumerate(ORDER):
-            if side != me:
-                can = free.copy()
-                if kind != "pick":
-                    can[spared] = False
-                p = self.sim.next(turn, can, lanes)
-                chance = lambda h: {"p": round(float(p[:, h].sum()), 3)}
-                options = [(h, p[:, h].argmax(), chance(h)) for h in np.argsort(-p.sum(0), kind="stable")[:OPTIONS] if p[:, h].any()]
-                if foe is not None and kind == "pick" and lanes[side].all() and free[foe]:
-                    options = [(foe, self.theirs[:, foe].argmax(), chance(foe) | {"scenario": True}), *(o for o in options if o[0] != foe)]
-            elif kind == "pick":
-                options = self._my_picks(free, lanes[me], take)
-            else:
-                options = self._my_bans(free, lanes[1 - me], ban, {*take, *leave})
-            chosen = self.index.get((locked or {}).get(turn + 1))
+            pick, chosen = kind == "pick", locked.get(turn)
             fixed = chosen is not None and free[chosen]
-            if fixed:
-                known = [option for option in options if option[0] == chosen]
-                hero, lane, facts = known[0] if known else (chosen, self._lane_for(chosen, side, lanes[side]), {} if side == me else chance(chosen))
+            if side != me:
+                p = self._next(turn, own, foe, free, lanes) if pick else self.sim.next(turn, free, lanes)
+                facts = lambda h: {"p": round(float(p[:, h].sum()), 3)}
+                options = [h for h in np.argsort(-p.sum(0), kind="stable")[:OPTIONS] if p[:, h].any()]
             else:
-                hero, lane, facts = options[0]
-            pick = kind == "pick"
+                facts = lambda h: {}
+                # Nothing that this draft still needs later is banned now.
+                options = self._my_picks(free, own, foe, take) if pick else self._my_bans(
+                    free, own, foe, lanes[1 - me], ban, {*take, *leave, *(h for n, h in locked.items() if n > turn and ORDER[n][0] == "pick")})
+            hero = chosen if fixed else options[0]
+            lane = None
+            if pick and side != me:
+                lane = p[:, hero].argmax() if p[:, hero].any() else self._lane_for(hero, lanes[side])
+                lanes[side, lane] = False
             steps.append({"turn": turn + 1, "kind": kind, "side": side, "hero": self.heroes[hero],
-                          "lane": LANES[lane] if pick else None, "locked": bool(fixed), "main": side == me and hero in heroes,
-                          **facts, "options": [{"hero": self.heroes[h], "lane": LANES[l] if pick else None, **more}
-                                               for h, l, more in options]})
+                          "lane": LANES[lane] if lane is not None else None, "locked": bool(fixed), "main": side == me and hero in heroes,
+                          **facts(hero), "options": [{"hero": self.heroes[h], **facts(h)} for h in options]})
             free[hero] = False
             if pick:
-                lanes[side, lane] = False
+                (own if side == me else foe).append(hero)
+        # My lanes stay open until the end, because a flexible hero can still move.
+        seats = dict(zip(own, self._seated(own) or self._any_seats(own)))
+        for step in steps:
+            if step["kind"] == "pick" and step["side"] == me:
+                step["lane"] = LANES[seats[self.index[step["hero"]]]]
         return {"steps": steps, "first": self._first_moves(ban, take, leave)}
 
-    def _lane_for(self, hero, side, open_lanes):
-        """The open lane where this side would most likely play the hero."""
-        chance = (self.mine if side == self.me else self.theirs)[:, hero] + 1e-6 * (np.arange(len(LANES)) == self.usual_lane[hero])
+    def _lane_for(self, hero, open_lanes):
+        """The open lane where the opponent would most likely play the hero."""
+        chance = self.theirs[:, hero] + 1e-6 * (np.arange(len(LANES)) == self.usual_lane[hero])
         return int(np.where(open_lanes, chance, -1).argmax())
 
-    def _my_picks(self, free, open_lanes, take):
-        """My next pick: the plan first, then the best hero per open lane, most contested hero first."""
-        chance = self.mine * free
-        gains = pick_gains(chance / np.maximum(chance.sum(-1, keepdims=True), 1e-9), self.weight)
-        # Without a realistic hero left in a lane, fall back to the most likely one.
-        score = np.where(np.isfinite(gains).any(-1, keepdims=True), gains, chance)
-        points = lambda h, lane: {"points": round(float(POINTS * gains[lane, h]), 1)} if np.isfinite(gains[lane, h]) else {}
-        plan = [(h, self.lane[h]) for h in take if chance[self.lane[h], h] and open_lanes[self.lane[h]]]
-        best = [(score[lane].argmax(), lane) for lane in np.flatnonzero(open_lanes)]
-        best = plan + sorted((item for item in best if item not in plan), key=lambda item: -self.sim.contest[item[0]])
-        # When few lanes are left, fill up with other heroes for the lane of the first choice.
-        lane = best[0][1]
-        best += [(h, lane) for h in np.argsort(-gains[lane], kind="stable")[:OPTIONS + 1] if np.isfinite(gains[lane, h]) and (h, lane) not in best]
-        return [(h, lane, points(h, lane)) for h, lane in best[:OPTIONS]]
+    def _any_seats(self, heroes):
+        """Lanes for a set of heroes that the user forced together although they do not fit."""
+        return max(permutations(range(len(LANES)), len(heroes)), key=lambda lanes: sum(self.ref.lanes[lane, h] for lane, h in zip(lanes, heroes)))
 
-    def _my_bans(self, free, open_lanes, ban, leave):
-        """My next ban: the plan first, then what hurts the opponent's open lanes most."""
-        chance = (self.theirs * free)[open_lanes]
-        value = ban_gains(chance / np.maximum(chance.sum(-1, keepdims=True), 1e-9), self.weight)
-        value[~free] = -np.inf
-        value[list(leave)] = -np.inf
+    def _my_picks(self, free, own, foe, take):
+        """My next pick: the goal first, then the most attractive heroes that still fit."""
+        appeal = np.where(free, self._appeal(self.me, own, foe), -np.inf)
+        fits = lambda h: free[h] and self._seated([*own, h])
+        order = [h for h in take if fits(h)]
+        for h in np.argsort(-appeal, kind="stable"):
+            if len(order) >= OPTIONS:
+                break
+            if h not in order and fits(h):
+                order.append(h)
+        # The user can force heroes that leave no lane for anyone else.
+        return order or [int(appeal.argmax())]
+
+    def _my_bans(self, free, own, foe, open_lanes, ban, keep):
+        """My next ban: the goal first, then the biggest threat for the opponent's open lanes."""
+        threat = self._threat(free, own, foe, open_lanes)
+        threat[list(keep)] = -np.inf
         order = [h for h in ban if free[h]]
-        order += [h for h in np.argsort(-value, kind="stable")[:OPTIONS] if h not in order]
-        return [(h, None, {"points": round(float(POINTS * value[h]), 1)}) for h in order[:OPTIONS]]
+        return (order + [h for h in np.argsort(-threat, kind="stable")[:OPTIONS] if h not in order])[:OPTIONS]
 
     def _first_moves(self, ban, take, leave):
         """Chance of each hero in the opponent's first ban phase and in its first pick turns, over all simulated drafts."""
@@ -474,13 +638,17 @@ def signals(matches, heroes):
 def reality(games, heroes, pick_model, ban_model, since, until):
     """Simulated chances and what happened, one row per game, side, and contested hero the side did not ban in phase 1.
 
-    Also returns, per ban phase, how many real bans were among the five most likely ones of the simulation.
+    Also returns how many real bans were among the five most likely ones of the simulation, per ban phase, and how many
+    real picks were among five guesses once the most contested hero of the other team is known.
     """
     keys, chances = lane_chances(games, heroes, pick_model, since, until)
     bans = ban_chances(games, heroes, ban_model, since, until)
     index = {hero: i for i, hero in enumerate(heroes)}
     lookup = {(game["page"], game["match"], game["game"]): game for game in games.to_dict("records")}
     shares = first_shares(games, heroes, {lookup[key]["date"] for key in keys})
+    drafts, (group, *_) = Drafts(games, heroes), regions(games).values()
+    day_of = {key: np.datetime64(lookup[key]["date"]) for key in keys}
+    references = {day: Reference(drafts, rows) for day in {*day_of.values()} if (rows := group & (drafts.day < day)).any()}
     out, hits = [], []
     for key, picks, ban in zip(keys, chances[:, 0], bans):
         game = lookup[key]
@@ -496,6 +664,14 @@ def reality(games, heroes, pick_model, ban_model, since, until):
                 likely = np.argsort(-(np.isin(gone, turns) & (banned == side)).mean(0), kind="stable")[:5]
                 actual = [index[h] for i in slots if (h := game[f"t{t}_ban{i}"])]
                 hits.append((phase, len(actual), np.isin(actual, likely).sum()))
+        gone_for_all = [index[h] for t in (1, 2) for i in range(1, 6) if (h := game[f"t{t}_ban{i}"])]
+        for me in (0, 1) if (ref := references.get(day_of[key])) else ():
+            foe, mine = list(real_pick[1 - me]), list(real_pick[me])
+            rival = max(foe, key=lambda h: ref.presence[h])
+            usual = picks[order[me]].sum(0) / np.clip(1 - ban.sum(0) - picks[order[1 - me]].sum(0), 0.05, 1)
+            usual[[*gone_for_all, *foe]] = 0
+            for name, score in (("pick, kebiasaan tim", usual), ("pick, ditambah balasan PH/ID", usual * ref.lift[me][rival] ** REACTION)):
+                hits.append((name, 5, np.isin(mine, np.argsort(-score, kind="stable")[:5]).sum()))
         for h in np.flatnonzero(sim.contest >= CONTESTED):
             for me in (0, 1):
                 free = ~(early[:, h] & (banned[:, h] == me + 1))
@@ -503,8 +679,8 @@ def reality(games, heroes, pick_model, ban_model, since, until):
                     continue
                 out.append(("biru" if me == 0 else "merah", (early[:, h] & free).sum() / free.sum(), h in real_ban[1 - me],
                             (owner[:, h] == me + 1).sum() / free.sum(), h in real_pick[me]))
-    hits = pd.DataFrame(hits, columns=["fase", "ban", "tertebak"]).groupby("fase").sum()
-    return pd.DataFrame(out, columns=["side", "p_ban", "ban", "p_dapat", "dapat"]), hits.assign(porsi=(hits.tertebak / hits.ban).round(3))
+    hits = pd.DataFrame(hits, columns=["langkah", "asli", "tertebak"]).groupby("langkah").sum()
+    return pd.DataFrame(out, columns=["side", "p_ban", "ban", "p_dapat", "dapat"]), hits.assign(porsi=(hits.tertebak / hits.asli).round(3))
 
 
 def evaluate(games, heroes, pick_model, ban_model, since, until):
