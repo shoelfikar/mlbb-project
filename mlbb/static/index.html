@@ -207,31 +207,46 @@ h1, h2, p { margin: 0; }
 .menu a[aria-current] { background: #fff; color: var(--ink); font-weight: 600; }
 .reminder { grid-column: 1 / -1; padding: 8px 24px; background: #fff; border-bottom: 1px solid #d5dbe8; text-align: center; font-size: 14px; }
 .reminder a { color: inherit; }
-.strategies { grid-column: 1 / -1; display: grid; grid-template-columns: 290px minmax(0, 1fr); background: #fff; min-height: 420px; transition: opacity .15s; }
+.strategies { grid-column: 1 / -1; display: grid; grid-template-columns: 330px minmax(0, 1fr); background: #fff; min-height: 420px; transition: opacity .15s; }
 .stale .strategies { opacity: .45; }
 .strategies h2 { font: 600 26px/1.15 var(--condensed); }
 .strategies h3 { margin: 0; font: 600 19px/1.2 var(--condensed); }
-/* Priority heroes and what to trade for them */
-.trades { grid-column: 1 / -1; padding: 16px 14px 20px; background: #fff; border-bottom: 1px solid #d5dbe8; transition: opacity .15s; }
-.stale .trades { opacity: .45; }
-.trades h2 { font: 600 26px/1.15 var(--condensed); }
-.trades h3 { margin: 16px 0 6px; font: 600 19px/1.2 var(--condensed); }
-.trades > p { margin-top: 4px; max-width: 80ch; }
-.trades .note { font-size: 13px; color: var(--muted); }
-.trades ol { margin: 12px 0 0; padding: 0; list-style: none; }
-.trade { display: grid; grid-template-columns: 170px 200px minmax(0, 1fr) 132px 32px; gap: 6px 14px; align-items: center; padding: 8px 0; border-top: 1px solid #e3e7f0; }
-.trade > div > b { display: block; font: 600 20px/1.15 var(--condensed); }
-.trade small { display: block; font-size: 13px; line-height: 1.35; color: var(--muted); }
-.answers { display: flex; flex-wrap: wrap; gap: 6px; }
-.answers button { padding: 5px 10px; border: 1.5px solid #d5dbe8; border-radius: 6px; background: #fff; text-align: left; }
-.answers button:hover { border-color: var(--side); }
-.answers button[aria-pressed=true] { border-color: var(--side); background: color-mix(in srgb, var(--bar) 35%, #fff); }
-.answers b { font: 600 18px/1.2 var(--condensed); }
-.answers button span { margin-left: 8px; font: 600 18px/1.2 var(--condensed); font-variant-numeric: tabular-nums; }
-.answers small { display: inline; margin-left: 8px; }
-.answers mark { margin-left: 8px; padding: 1px 6px; border-radius: 4px; background: var(--turn); color: var(--ink); font-size: 12px; }
-.drop { width: 32px; height: 32px; padding: 0; border: 1px solid transparent; border-radius: 6px; background: none; color: var(--muted); }
-.drop:hover { border-color: #b9c2d8; color: var(--ink); }
+/* Priority heroes: what happens to each of them before the first pick */
+.priority { display: grid; gap: 4px; margin: 10px 0 0; padding: 0; list-style: none; }
+.priority li { display: grid; grid-template-columns: minmax(0, 1fr) 150px 28px; gap: 2px 6px; align-items: center; padding: 4px 0; border-top: 1px solid #e3e7f0; }
+.priority b { display: block; font: 600 18px/1.15 var(--condensed); }
+.priority small { display: block; font-size: 12px; line-height: 1.3; color: var(--muted); }
+.priority select { width: 100%; height: 34px; padding: 0 4px; border: 1px solid #b9c2d8; border-radius: 6px; background: #fff; font-size: 13px; }
+.priority select.set { border-color: var(--ink); background: var(--turn); font-weight: 600; }
+.drop { width: 28px; height: 34px; padding: 0; border: 0; border-radius: 6px; background: none; color: var(--muted); }
+.drop:hover { background: #eef1f7; color: var(--ink); }
+.offers details { margin-top: 16px; border-top: 1px solid #d5dbe8; padding-top: 10px; }
+.offers summary { cursor: pointer; font-weight: 600; }
+/* Ready-made game plans */
+.plans { display: grid; grid-template-columns: repeat(auto-fit, minmax(190px, 1fr)); gap: 10px; margin: 12px 0 0; padding: 0; list-style: none; }
+.plan { display: flex; flex-direction: column; align-items: stretch; width: 100%; height: 100%; padding: 10px 11px 12px; border: 1.5px solid #d5dbe8; border-radius: 6px; background: #fff; text-align: left; }
+.plan:hover { border-color: var(--side); }
+.plan[aria-pressed=true] { border-color: var(--side); background: color-mix(in srgb, var(--bar) 35%, #fff); }
+.plan b { display: block; margin-bottom: 4px; font: 600 22px/1.15 var(--condensed); }
+.plan span { display: grid; grid-template-columns: 54px minmax(0, 1fr); gap: 8px; padding-top: 3px; font-size: 14px; line-height: 1.35; }
+.plan i { font-style: normal; color: var(--muted); }
+/* Scenario tree: the trunk is the opponent's move, the branches are my answers. */
+.detail section { margin-top: 22px; }
+.tree { margin: 10px 0 0; padding: 0; list-style: none; }
+.tree > li { display: grid; grid-template-columns: 210px minmax(0, 1fr); }
+.trunk { position: relative; padding: 10px 26px 10px 0; }
+.trunk::after { content: ""; position: absolute; top: 28px; right: 0; width: 20px; border-top: 2px solid #b9c2d8; }
+.trunk b { display: block; padding: 5px 12px; border-radius: 6px; background: var(--foe); color: #fff; font: 600 18px/1.3 var(--condensed); }
+.trunk small { display: block; margin-top: 3px; font-size: 13px; color: var(--muted); }
+.leaves { padding: 10px 0 10px 14px; border-left: 2px solid #b9c2d8; }
+.leaves > div:first-child { display: flex; flex-wrap: wrap; gap: 6px; }
+.leaves button.answer { min-height: 36px; padding: 4px 12px; border: 1.5px solid var(--side); border-radius: 6px; background: #fff; font: 600 18px/1.3 var(--condensed); }
+.leaves button.answer:hover { background: color-mix(in srgb, var(--bar) 35%, #fff); }
+.leaves button.answer[aria-pressed=true] { background: var(--side); color: #fff; }
+.why { display: grid; grid-template-columns: 116px minmax(0, 1fr); gap: 4px 12px; margin: 10px 0 0; font-size: 14px; }
+.why dt { font-weight: 600; }
+.why dd { margin: 0; max-width: 68ch; }
+.why button { min-height: 28px; padding: 1px 8px; border: 1px solid #b9c2d8; border-radius: 6px; background: #fff; font-size: 13px; }
 .offers { padding: 16px 14px 20px; border-right: 1px solid #d5dbe8; }
 .offers ol { display: grid; gap: 6px; margin: 10px 0 0; padding: 0; list-style: none; }
 .offer { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 2px 10px; width: 100%; padding: 8px 10px; border: 1.5px solid #d5dbe8;
@@ -287,7 +302,6 @@ h1, h2, p { margin: 0; }
 .pool-lane small { display: block; font-size: 13px; font-weight: 400; color: var(--muted); }
 .chips { display: flex; flex-wrap: wrap; gap: 5px; }
 .chips button, .chips input { height: 32px; padding: 0 10px; border: 1px solid var(--side); border-radius: 6px; background: #fff; font-size: 14px; }
-.trades .chips button { height: auto; min-height: 32px; padding-block: 4px; text-align: left; }
 .chips button:hover { background: color-mix(in srgb, var(--bar) 35%, #fff); }
 .chips button[aria-pressed=false] { border-color: #b9c2d8; color: var(--muted); text-decoration: line-through; }
 .chips input { width: 130px; border: 1px dashed #8b96b5; }
@@ -301,12 +315,9 @@ h1, h2, p { margin: 0; }
   .bans .tips { grid-template: none / 1fr; grid-auto-flow: row; }
   .bans .tips li:nth-child(n + 6) { display: none; }
   .strategies { grid-template-columns: minmax(0, 1fr); }
-  .trade { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) 32px; }
-  .trade > .answers { grid-area: 2 / 1 / 3 / -1; }
-  .trade > .verdict { grid-area: 3 / 1 / 4 / -1; }
-  .trade > .drop { grid-area: 1 / 3; }
   .offers { border-right: 0; border-bottom: 1px solid #d5dbe8; }
   .offers ol { grid-template-columns: repeat(auto-fill, minmax(240px, 1fr)); }
+  .offers .priority { grid-template-columns: repeat(auto-fill, minmax(300px, 1fr)); column-gap: 24px; }
 }
 @media (max-width: 1080px) {
   body { display: block; }
@@ -331,8 +342,15 @@ h1, h2, p { margin: 0; }
   .move, .turn-row.red .move { display: block; }
   .move small { display: block; }
   .others button { min-height: 32px; }
-  .detail, .my-pool, .trades { padding-inline: 14px; }
-  .answers button { width: 100%; }
+  .detail, .my-pool { padding-inline: 14px; }
+  /* The opponent's move goes above my answers. */
+  .tree > li { grid-template-columns: minmax(0, 1fr); padding-top: 8px; }
+  .trunk { padding: 0; }
+  .trunk::after { display: none; }
+  .trunk b { display: inline-block; }
+  .leaves { margin-left: 14px; }
+  .why { grid-template-columns: minmax(0, 1fr); gap: 0; }
+  .why dd { margin-bottom: 6px; }
   .pool-lane { grid-template-columns: minmax(0, 1fr); }
   .odds { min-width: 44px; font-size: 20px; }
   .head .name { gap: 6px; }
@@ -398,11 +416,14 @@ let saved = null;    // draft that was last saved, to show that it worked
 let justPicked = null;
 let request = null;
 let page = "board";  // "board" or "strategy"
-let prefs = { team: "", players: {}, meta: { out: [], added: [] } }; // players: id -> {out: [heroes], added: [heroes]}
+// players: id -> {out: [heroes], added: [heroes]}; fixed: hero -> what must happen to it in this match
+let prefs = { team: "", players: {}, meta: { out: [], added: [] }, region: "semua", fixed: {} };
 let goal = null;     // own goal: {kind, hero}
 let goalKind = "get";
-let offers = null;   // latest strategies: {pool, plans}
-let shown = "";      // key of the strategy on screen
+let offers = null;   // latest strategies: {pool, plans, game}
+let shown = "";      // key of the single goal on screen; empty for a game plan
+let path = [0, 0, 0]; // game plan, scenario, and answer on screen
+let more = false;    // whether the list of single goals is open
 let planRequest = null;
 let flow = null;     // the draft turn by turn for the strategy on screen
 let locked = {};     // turn -> hero, decided by the user
@@ -449,6 +470,7 @@ function commit(change) {
 function after() {
   chosen = null;
   try { localStorage.setItem(STORE, JSON.stringify(state)); } catch { /* the draft still works without storage */ }
+  storePrefs();
   render();
   refresh();
   loadStrategies();
@@ -467,6 +489,7 @@ function setTeam(t, value) {
     state.teams[1 - t] = { ...other, picks: {}, bans: [] };
     if (team) Object.assign(state.teams[t], { team: name, coach: team.coach, players: [...team.players] });
     tips = analysis = goal = null;
+    prefs.fixed = {};
   });
   if (ready()) focusSearch();
 }
@@ -504,7 +527,8 @@ function swapSides() {
     state.teams.reverse();
     for (const game of state.previous) { game.picks.reverse(); game.bans.reverse(); game.winner = 1 - game.winner; }
     if (state.strategy) state.strategy.me = 1 - state.strategy.me;
-  if (state.strategy?.kind === "meta") state.strategy = null; // a trade depends on who picks first
+    if (state.strategy?.kind === "meta") state.strategy = null; // a game plan depends on who picks first
+    prefs.fixed = {};
     tips?.reverse();
     analysis = null;
   });
@@ -783,7 +807,7 @@ function renderTop(data) {
 
 const list = names => names.join(" dan ");
 const planName = p => ({ get: `dapatkan ${list(p.heroes)}`, trade: `buka ${list(p.heroes)}`, deny: `cegah ${list(p.heroes)}`, flex: `flex ${list(p.heroes)}`,
-  meta: p.foe ? `tukar ${p.foe} dengan ${list(p.heroes)}` : `first pick ${p.heroes[0]}, lalu ${list(p.heroes.slice(1))}` })[p.kind];
+  meta: p.foe ? `lepas ${p.foe}, ambil ${list(p.heroes)}` : `first pick ${p.heroes[0]}, lalu ${list(p.heroes.slice(1))}` })[p.kind];
 const planKey = p => `${p.kind} ${p.how} ${p.heroes}${p.foe ? ` vs ${p.foe}` : ""}`;
 const capital = text => text[0].toUpperCase() + text.slice(1);
 const planTitle = p => p.kind !== "deny" ? capital(planName(p)) : p.how === "ban" ? `Ban ${p.heroes[0]}` : `Ambil ${p.heroes[0]} lebih dulu`;
@@ -795,9 +819,13 @@ const inUse = p => state.strategy?.key === planKey(p) && state.strategy.me === m
 const poolKey = lane => state.teams[myTeam()].players[LANES.indexOf(lane)] || `${state.teams[myTeam()].team}/${lane}`;
 const poolOf = lane => prefs.players[poolKey(lane)] ?? { out: [], added: [] };
 
+function storePrefs() {
+  try { localStorage.setItem(PLAN_STORE, JSON.stringify(prefs)); } catch { /* it still works until the page is closed */ }
+}
+
 function savePrefs(change) {
   prefs = { ...prefs, ...change };
-  try { localStorage.setItem(PLAN_STORE, JSON.stringify(prefs)); } catch { /* it still works until the page is closed */ }
+  storePrefs();
   render();
   loadStrategies();
 }
@@ -815,6 +843,7 @@ async function loadStrategies() {
   planRequest = null;
   locked = {};
   editing = null;
+  path = [0, 0, 0];
   if (page !== "strategy") return;
   if (!ready()) { offers = flow = null; return; }
   const mine = planRequest = new AbortController(), me = myTeam();
@@ -839,22 +868,34 @@ async function loadStrategies() {
 
 function strategyInput() {
   const pools = kind => Object.fromEntries(LANES.map(lane => [lane, poolOf(lane)[kind]]));
-  return { draft: state, me: myTeam(), out: pools("out"), added: pools("added"), priority_out: prefs.meta.out, priority_added: prefs.meta.added };
+  return { draft: state, me: myTeam(), out: pools("out"), added: pools("added"), priority_out: prefs.meta.out, priority_added: prefs.meta.added, region: prefs.region, fixed: prefs.fixed };
 }
 
-// Trades first, the most promising one on top.
-const allPlans = () => !offers ? [] : [...(offers.meta?.rows ?? []).filter(isWorthIt).flatMap(row => row.options.slice(0, 1)).sort((a, b) => b.points - a.points),
-  ...(offers.meta?.rows ?? []).flatMap(row => row.options), ...offers.plans];
-const shownPlan = () => { const plans = allPlans(); return plans.find(p => planKey(p) === shown) ?? plans.find(inUse) ?? plans[0]; };
+// A single goal, when the user asked for one; otherwise the page shows a game plan.
+const shownPlan = () => !offers ? null : offers.plans.find(p => planKey(p) === shown) ?? (goal ? offers.plans[0] : null);
+
+function gamePlan() {
+  const plan = offers?.game.plans[path[0]], branch = plan?.branches[path[1]], answer = branch?.answers[path[2]];
+  if (!answer) return null;
+  const heroes = xs => xs.map(x => x.hero);
+  const foe = heroes(branch.foe), mine = heroes(answer.heroes), me = myTeam();
+  // The same turn order as ORDER: three bans each, then blue 1, red 2, and blue 2 picks.
+  const bans = me ? [plan.foe_bans, plan.bans] : [plan.bans, plan.foe_bans];
+  const turns = [...bans[0].flatMap((hero, i) => [hero, bans[1][i]]), ...(me ? [] : [plan.first]), ...foe, ...mine];
+  return { plan, branch, answer, turns, use: { kind: "meta", how: "take", heroes: me ? mine : [plan.first, ...mine], foe: me ? foe[0] : undefined } };
+}
 
 async function loadFlow() {
   flowRequest?.abort();
-  const plan = shownPlan();
-  if (!plan) return;
+  const plan = shownPlan(), game = plan ? null : gamePlan();
+  if (!plan && !game) return;
+  // A turn changed by the user makes the rest of the game plan open again.
+  const until = Math.min(...Object.keys(locked).map(Number), 21);
+  const script = Object.fromEntries((game?.turns ?? []).map((hero, i) => [i + 1, hero]).filter(([n, hero]) => hero && n < until));
   const mine = flowRequest = new AbortController();
   try {
     const response = await fetch("/api/strategy/flow", { method: "POST", signal: mine.signal, headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ ...strategyInput(), plan: { how: plan.how, heroes: plan.heroes, leave: plan.leave, spared: plan.kind === "meta" ? plan.leave : [], foe: plan.foe }, locked }) });
+      body: JSON.stringify({ ...strategyInput(), plan: plan && { how: plan.how, heroes: plan.heroes, leave: plan.leave }, locked: { ...script, ...locked } }) });
     if (!response.ok) throw new Error();
     const result = await response.json();
     if (flowRequest !== mine) return;
@@ -883,11 +924,6 @@ function useStrategy(plan) {
 }
 
 function explain(p) {
-  if (p.kind === "meta") {
-    const pair = list(p.pair.map(x => `${x.hero} (${LANE_NAMES[x.lane]})`));
-    return [p.foe ? `Jangan ban ${p.foe}. Saat lawan mengambilnya di pick pertama, balas dengan ${pair}.` : `Ambil ${p.heroes[0]} di pick pertama, lalu ${pair} saat giliranmu kembali.`,
-      `Jika ${p.foe ?? p.heroes[0]} lolos dari ban${p.foe ? " dan lawan mengambilnya" : ""}, kamu mendapat ${p.foe ? "keduanya" : "ketiganya"} di ${chance(p.chance)} simulasi.`];
-  }
   const [a, b] = p.heroes, lane = LANE_NAMES[p.lane[0]], extra = p.leave.find(x => !p.heroes.includes(x));
   const lines = {
     get: [`Jangan ban ${a}, lalu ambil di pick pertamamu untuk ${lane}.`],
@@ -904,18 +940,19 @@ function planDetail(p) {
   const later = p.open?.map((open, i) => [i + 1, open]).filter(([, open], i) => !i || open < p.open[i - 1] - 0.005);
   const backup = Object.entries(p.backup).filter(([, names]) => names.length).map(([hero, names]) => p.how === "ban"
     ? `Tanpa ${hero}, lawan kemungkinan beralih ke ${names.join(" atau ")}.` : `Jika ${hero} di-ban atau diambil lawan, pakai ${names.join(" atau ")}.`);
-  const used = inUse(p);
   const [how, result] = explain(p);
-  return h("section", { className: "detail", "aria-label": "Rencana" }, h("h2", {}, planTitle(p)), h("p", {}, how), h("p", {}, result),
+  return h("section", { className: "detail", "aria-label": "Rencana" }, backToGame(), h("h2", {}, planTitle(p)), h("p", {}, how), h("p", {}, result),
     p.how === "take" && p.p !== undefined && p.p < 0.05 && h("p", {}, h("b", {}, `Player ${LANE_NAMES[p.lane[0]]}-mu jarang memakai hero ini.`)),
     p.points < 0 && h("p", {}, h("b", {}, "Menurut data, rencana ini menurunkan peluang menangmu.")),
     later?.length > 1 && h("p", {}, `Peluang ${p.heroes[0]} masih terbuka: ${later.map(([n, open]) => `pick ${n} ${chance(open)}`).join(", ")}.`),
-    p.pair?.filter(x => x.why.length).map(x => h("p", {}, `${x.hero} bisa mengejutkan: ${whyText(x)}.`)),
-    p.surprise && !p.pair.some(x => x.why.length) && h("p", {}, `${list(p.pair.map(x => x.hero))} sama-sama populer, tetapi jarang dipakai bersama.`),
     backup.map(text => h("p", {}, text)),
-    h("button", { type: "button", id: "use-plan", className: "use", "aria-pressed": String(used), onclick: () => useStrategy(p) }, used ? "Batal pakai strategi ini" : "Pakai strategi ini"),
-    h("p", { className: "note" }, used ? "Strategi ini tampil di papan draft, dan ikut tersimpan saat kamu menyimpan prediksi." : "Strategi yang dipakai tampil di papan draft dan ikut tersimpan di catatan prediksi."),
-    flow ? [likelyMoves(), flowList(p)] : h("p", { className: "note" }, "Menghitung alur draft…"));
+    useButton(p), flow ? [likelyMoves(), flowList(p.heroes)] : h("p", { className: "note" }, "Menghitung alur draft…"));
+}
+
+function useButton(p) {
+  const used = inUse(p);
+  return [h("button", { type: "button", id: "use-plan", className: "use", "aria-pressed": String(used), onclick: () => useStrategy(p) }, used ? "Batal pakai strategi ini" : "Pakai strategi ini"),
+    h("p", { className: "note" }, used ? "Strategi ini tampil di papan draft, dan ikut tersimpan saat kamu menyimpan prediksi." : "Strategi yang dipakai tampil di papan draft dan ikut tersimpan di catatan prediksi.")];
 }
 
 function likelyMoves() {
@@ -929,14 +966,15 @@ function likelyMoves() {
     moves("Di-ban di ban 1-3", flow.first.bans), moves(foe ? "Diambil di dua pick pertama" : "Diambil sebagai pick pertama", flow.first.picks));
 }
 
-function flowList(p) {
+function flowList(heroes) {
   const me = myTeam(), phases = { 1: "Ban 1-3", 7: "Pick 1-3", 13: "Ban 4-5", 17: "Pick 4-5" };
-  const facts = x => x.p !== undefined ? percent(x.p) : x.points !== undefined ? `${signed(x.points)} poin` : "";
+  const facts = x => x.p !== undefined ? percent(x.p) : "";
   const row = x => {
-    const label = [x.lane && LANE_NAMES[x.lane], x.locked ? "pilihanmu" : x.scenario ? "skenario" : x.main ? "inti strategi" : facts(x)].filter(Boolean).join(", ");
+    const main = x.side === me && heroes.includes(x.hero) && x.kind === "pick" || x.main;
+    const label = [x.lane && LANE_NAMES[x.lane], locked[x.turn] ? "pilihanmu" : main ? "inti rencana" : facts(x)].filter(Boolean).join(", ");
     const others = x.options.filter(o => o.hero !== x.hero).slice(0, 3);
     return h("li", { className: `turn-row ${SIDES[x.side]}` },
-      h("button", { type: "button", id: `turn-${x.turn}`, className: `move${x.kind === "pick" ? "" : " ban"}${x.main ? " main" : ""}`, "aria-pressed": String(editing === x.turn),
+      h("button", { type: "button", id: `turn-${x.turn}`, className: `move${x.kind === "pick" ? "" : " ban"}${main ? " main" : ""}`, "aria-pressed": String(editing === x.turn),
         "aria-label": `Giliran ${x.turn}, ${x.side === me ? "timku" : "lawan"} ${x.kind === "pick" ? "pick" : "ban"} ${x.hero}, ${label}. Ubah`,
         onclick: () => { editing = editing === x.turn ? null : x.turn; $("search").value = ""; render(); focusSearch(); } }, h("b", {}, x.hero), h("small", {}, label)),
       h("b", { "aria-hidden": "true" }, x.turn),
@@ -944,17 +982,16 @@ function flowList(p) {
         h("button", { type: "button", id: `turn-${x.turn}-${n}`, onclick: () => lockTurn(x.turn, o.hero) }, `${o.hero} ${facts(o)}`))));
   };
   return h("section", { "aria-label": "Alur draft" }, h("h3", { style: "margin-top: 20px" }, "Alur draft kedua tim"),
-    p.kind === "meta" && h("p", {}, `Alur ini mengandaikan ${p.leave.slice(0, -1).join(", ")} dan ${p.leave.at(-1)} lolos dari ban.`),
     h("p", { className: "note" }, "Giliran lawan berisi langkah yang paling mungkin, dengan peluangnya di giliran itu. Klik pilihan lain untuk mencoba \"bagaimana jika\", atau klik giliran untuk memilih hero lain; giliran sesudahnya menyesuaikan."),
     h("p", { className: "note" }, "Di data uji, lima hero teratas mencakup 64% ban 1-3 yang asli, tetapi hanya 26% ban 4-5. Giliran pick adalah perkiraan: Liquipedia tidak mencatat urutan pick."),
     h("div", { className: "columns" }, [0, 1].map(t => h("div", {}, teamName(t), h("small", {}, t === me ? "Timku" : "Lawan")))),
-    h("ol", { className: "flow" }, flow.steps.flatMap(x => [x.turn in phases && h("li", { className: "phase" }, phases[x.turn]), row(x)])), outcome(p));
+    h("ol", { className: "flow" }, flow.steps.flatMap(x => [x.turn in phases && h("li", { className: "phase" }, phases[x.turn]), row(x)])), outcome(heroes));
 }
 
-// What this one draft leads to; the success chance above covers all simulated drafts.
-function outcome(p) {
+// What this one draft leads to.
+function outcome(heroes) {
   const me = myTeam(), foe = 1 - me;
-  const lines = p.heroes.map(hero => {
+  const lines = heroes.map(hero => {
     const x = flow.steps.find(step => step.hero === hero);
     if (!x) return [`${hero} tidak dipakai siapa pun.`];
     return [x.side === me ? "Kamu " : "", x.side === foe && teamName(foe), ` ${x.kind === "pick" ? "mendapat" : "mem-ban"} ${hero} di giliran ${x.turn}.`];
@@ -990,78 +1027,142 @@ function poolSection(t) {
     h("p", {}, "Diambil dari history. Klik untuk mencoret hero yang tidak siap dipakai; perubahan hanya tersimpan di browser ini."), LANES.map(row));
 }
 
-const whyText = x => list(x.why.map(why => ({ meta: "jarang muncul di meta sekarang", kebiasaan: "tidak dipakai timmu di 20 game terakhir" })[why]));
-// Differences under half a point are noise.
-const lead = row => row.options.length ? row.options[0].points - row.ban_points : -Infinity;
-const isWorthIt = row => lead(row) > -0.5;
+const REGIONS = { semua: "PH, Indonesia, dan dunia", id: "Indonesia", ph: "Filipina" };
+// What the user can decide about a hero, with the number of heroes that fit; the server checks the same limits.
+const DECISIONS = () => [["ban", "Kamu ban", 3], ["foe ban", "Lawan ban", 3], ["open", "Tidak di-ban", 20],
+  ["take", myTeam() ? "Kamu ambil awal" : "Kamu first pick", myTeam() ? 2 : 1], ["foe", myTeam() ? "Lawan first pick" : "Lawan ambil awal", myTeam() ? 1 : 2]];
 
-// What each priority hero is worth: let the opponent open with it and answer with two heroes, or open with it myself.
-function tradeMap(plan) {
-  const second = myTeam() === 1, foe = teamName(1 - myTeam()), { rows, surprises } = offers.meta;
-  const change = (hero, keep) => savePrefs({ meta: keep
-    ? { out: prefs.meta.out.filter(x => x !== hero), added: rows.some(x => x.hero === hero) ? prefs.meta.added : [...prefs.meta.added, hero].slice(-12) }
-    : { out: prefs.meta.added.includes(hero) ? prefs.meta.out : [...prefs.meta.out, hero], added: prefs.meta.added.filter(x => x !== hero) } });
-  const answer = p => h("button", { type: "button", id: `trade-${planKey(p)}`, "aria-pressed": String(p === plan), onclick: () => showPlan(p) },
-    h("b", {}, p.pair.map(x => x.hero).join(" + ")), h("span", {}, signed(p.points)), p.surprise && (p.pair.some(x => x.why.length) ? h("mark", {}, "kejutan") : h("small", {}, "jarang dipasangkan")));
-  const verdict = row => !row.playable ? "Bukan hero timmu" : !row.options.length ? "Tidak ada balasan" : lead(row) > 0.5 ? (second ? "Layak dilepas" : "Layak first pick")
-    : isWorthIt(row) ? "Seimbang" : second ? "Lebih baik ban" : "Jangan first pick";
-  const item = row => h("li", { className: "trade" },
-    h("div", {}, h("b", {}, row.hero), h("small", {}, `${LANE_NAMES[row.lane]}. Pick ${percent(row.pick)}, ban ${percent(row.ban)}`)),
-    h("small", {}, `Lolos ${percent(row.open)} jika tidak kamu ban. `, second ? `Lalu jadi first pick lawan: ${percent(row.taken)}.`
-      : row.replies.length > 0 && `Balasan lawan: ${row.replies.map(x => `${x.hero} ${percent(x.p)}`).join(", ")}`),
-    h("div", { className: "answers", role: "group", "aria-label": `${second ? "Balasan untuk" : "Tambahan setelah"} ${row.hero}` }, row.options.map(answer)),
-    h("div", { className: "verdict" }, h("b", {}, verdict(row)), row.options.length > 0 && h("small", {}, `Jika di-ban: ${signed(row.ban_points)}`)),
-    h("button", { type: "button", id: `drop-${row.hero}`, className: "drop", "aria-label": `Hapus ${row.hero} dari hero prioritas`, title: "Hapus dari daftar", onclick: () => change(row.hero, false) }, "×"));
-  const changed = prefs.meta.out.length + prefs.meta.added.length > 0;
-  return h("section", { className: `trades ${SIDES[myTeam()]}`, "aria-label": "Hero prioritas" }, h("h2", {}, "Hero prioritas dan pertukarannya"),
-    h("p", {}, second ? ["Kamu pick kedua. Jika ", foe, " first pick hero ini, dua hero apa yang paling layak kamu ambil sebagai gantinya?"]
-      : ["Kamu pick pertama. Jika kamu first pick hero ini dan ", foe, " membalas dua hero, apa yang paling layak kamu ambil berikutnya?"]),
-    h("p", { className: "note" }, "Angka adalah perkiraan tambahan peluang menang dalam poin. Klik pasangan untuk melihat alur 20 giliran. Tukar side untuk melihat kebalikannya."),
-    h("ol", {}, rows.map(item)),
-    h("div", { className: "chips", style: "margin-top: 12px" },
+function prioritySection() {
+  const { heroes, plans } = offers.game, plan = plans[path[0]];
+  const count = kind => Object.values(prefs.fixed).filter(x => x === kind).length;
+  const change = (hero, keep) => {
+    const fixed = Object.fromEntries(Object.entries(prefs.fixed).filter(([name]) => name !== hero));
+    savePrefs({ fixed, meta: keep
+      ? { out: prefs.meta.out.filter(x => x !== hero), added: heroes.some(x => x.hero === hero) ? prefs.meta.added : [...prefs.meta.added, hero].slice(-12) }
+      : { out: prefs.meta.added.includes(hero) ? prefs.meta.out : [...prefs.meta.out, hero], added: prefs.meta.added.filter(x => x !== hero) } });
+  };
+  const decide = (hero, value) => {
+    const { [hero]: _, ...fixed } = prefs.fixed;
+    savePrefs({ fixed: value ? { ...fixed, [hero]: value } : fixed });
+  };
+  const guess = hero => plan?.first === hero ? "kamu first pick" : plan?.bait === hero ? "umpan" : plan?.bans.includes(hero) ? "kamu ban" : plan?.foe_bans.includes(hero) ? "lawan ban" : "terbuka";
+  const item = x => {
+    const now = prefs.fixed[x.hero] ?? "";
+    const select = h("select", { id: `fix-${x.hero}`, className: now ? "set" : "", "aria-label": `Nasib ${x.hero}`, onchange: event => decide(x.hero, event.target.value) },
+      h("option", { value: "" }, `Auto: ${guess(x.hero)}`),
+      DECISIONS().map(([value, text, limit]) => h("option", { value, disabled: value !== now && count(value) >= limit }, text)));
+    select.value = now;
+    return h("li", {}, h("div", {}, h("b", {}, x.hero), h("small", {}, `${x.lanes.map(l => LANE_NAMES[l]).join("/")}. Pick ${percent(x.pick)}, ban ${percent(x.ban)}`)), select,
+      h("button", { type: "button", id: `drop-${x.hero}`, className: "drop", "aria-label": `Hapus ${x.hero} dari hero prioritas`, title: "Hapus dari daftar", onclick: () => change(x.hero, false) }, "×"));
+  };
+  const changed = prefs.meta.out.length + prefs.meta.added.length + Object.keys(prefs.fixed).length > 0;
+  return [h("h2", {}, "Hero prioritas"), h("p", { className: "note" }, "Tentukan nasib tiap hero, atau biarkan otomatis. Semua rencana menyesuaikan."),
+    h("ol", { className: "priority" }, heroes.map(item)),
+    h("div", { className: "chips", style: "margin-top: 10px" },
       h("input", { id: "add-priority", list: "all-heroes", placeholder: "Tambah hero", autocomplete: "off", "aria-label": "Tambah hero prioritas", onchange: event => {
         const hero = [...laneOrder.keys()].find(x => x.toLowerCase() === event.target.value.trim().toLowerCase());
         if (hero) change(hero, true);
       } }),
-      changed && h("button", { type: "button", id: "reset-priority", onclick: () => savePrefs({ meta: { out: [], added: [] } }) }, "Kembalikan daftar meta")),
-    surprises.length > 0 && [h("h3", {}, "Hero kejutan timmu"), h("p", { className: "note" }, "Dikuasai playermu dan nilainya di atas pilihan biasa, tetapi tidak disangka lawan. Klik untuk menjadikannya tujuan."),
-      h("div", { className: "chips", style: "margin-top: 6px" }, surprises.map(x => h("button", { type: "button", id: `surprise-${x.hero}`, title: capital(whyText(x)), onclick: () => { goalKind = "get"; setGoal(x.hero); } },
-        `${x.hero}, ${LANE_NAMES[x.lane]} ${signed(x.points)}: ${whyText(x)}`)))],
-    h("p", { className: "note", style: "margin-top: 12px" }, h("b", {}, "Bukti lemah."), " Tim yang unggul di hero prioritas menang lebih sering dari perkiraan di data validasi, tetapi tidak terbukti di data uji. Hero kejutan juga belum terbukti. Nilai tidak menghitung counter khusus antar hero."));
+      changed && h("button", { type: "button", id: "reset-priority", onclick: () => savePrefs({ meta: { out: [], added: [] }, fixed: {} }) }, "Kembalikan otomatis"))];
 }
+
+function showPath(...next) {
+  path = next;
+  shown = "";
+  goal = flow = null;
+  lockTurn(0);
+}
+
+const letter = i => "ABC"[i];
+const planLabel = plan => plan.first ? `First pick ${plan.first}` : `Lepas ${plan.bait}`;
+
+function gameDetail() {
+  const { plans, games } = offers.game, now = gamePlan(), foe = 1 - myTeam();
+  if (!now) return h("section", { className: "detail" }, h("h2", {}, "Tidak ada game plan"),
+    h("p", {}, "Tidak ada pasangan hero yang cocok dengan pilihanmu. Ubah satu hero prioritas, atau kembalikan ke otomatis."));
+  const line = (name, ...text) => h("span", {}, h("i", {}, name), h("span", { style: "display: block; padding: 0" }, ...text));
+  const card = (plan, i) => h("li", {}, h("button", { type: "button", id: `plan-${i}`, className: "plan", "aria-pressed": String(i === path[0]), onclick: () => showPath(i, 0, 0) },
+    h("b", {}, `Plan ${letter(i)}: ${planLabel(plan)}`),
+    line("Ban", plan.bans.join(", ")), line("Tujuan", plan.goal.join(" + ")),
+    plan.backup.map(x => line("Jika", `${x.hero} hilang, ambil ${x.heroes.join(" + ")}`)),
+    plan.first && plan.risk >= 0.05 && plans.length > 1 && line("Jika", `${plan.first} di-ban lawan (${percent(plan.risk)}), pindah ke Plan ${letter(i ? 0 : 1)}`),
+    plan.surprise && line("Kejutan", `${plan.surprise.hero} (${LANE_NAMES[plan.surprise.lane]}) untuk pick 4-5, ${whyText(plan.surprise)}`)));
+  const { plan, branch } = now;
+  const node = (b, i) => h("li", {},
+    h("div", { className: "trunk" }, h("b", {}, b.foe.map(x => x.hero).join(" + ")), h("small", {}, `${percent(b.p)} kemungkinan`)),
+    h("div", { className: "leaves" }, h("div", { role: "group", "aria-label": `Jawabanmu untuk ${b.foe.map(x => x.hero).join(" dan ")}` }, b.answers.map((x, n) =>
+      h("button", { type: "button", id: `answer-${i}-${n}`, className: "answer", "aria-pressed": String(b === branch && n === path[2]), onclick: () => showPath(path[0], i, n) },
+        x.heroes.map(y => y.hero).join(" + ")))), b === branch && reasons(now.answer)));
+  return h("section", { className: "detail", "aria-label": "Game plan", style: `--foe: var(--${SIDES[foe]})` }, h("h2", {}, "Game plan"),
+    h("p", { className: "note" }, `Saran meniru cara tim ${REGIONS[offers.game.region]} draft, dari ${games.toLocaleString("id-ID")} game dengan game terbaru paling berpengaruh. Langkah `, teamName(foe), " ditebak dari kebiasaan player dan timnya."),
+    h("ol", { className: "plans" }, plans.map(card)),
+    h("section", { "aria-label": "Pohon skenario" }, h("h3", {}, plan.first ? `Setelah kamu first pick ${plan.first}, ` : "Pick pertama ", teamName(foe), plan.first ? " membalas" : ""),
+      h("p", { className: "note" }, "Perkiraan ban ", teamName(foe), `: ${plan.foe_bans.join(", ")}. Klik jawabanmu untuk melihat alasan dan kelanjutan draft-nya.`),
+      h("ol", { className: "tree" }, plan.branches.map(node))),
+    useButton(now.use), flow ? flowList(now.use.heroes) : h("p", { className: "note" }, "Menghitung alur draft…"),
+    h("p", { className: "note", style: "margin-top: 12px" }, h("b", {}, "Bukti lemah."), " Belum terbukti bahwa mengikuti game plan ini menaikkan kemenangan. Jumlah game di alasan sering kecil, jadi pakai sebagai bahan diskusi, bukan kepastian."));
+}
+
+const whyText = x => list(x.why.map(why => ({ meta: "jarang muncul di meta", kebiasaan: "tidak dipakai timmu di 20 game terakhir" })[why]));
+
+function reasons({ heroes, together, rare, team, frontline, magic, phase }) {
+  const rival = heroes[0].rival, foe = () => teamName(1 - myTeam()), names = heroes.map(x => x.hero);
+  const of = ([k, n]) => n ? `${k} dari ${n} game` : "belum ada game";
+  const wanted = heroes.filter(x => x.target >= 0.1), rarely = heroes.filter(x => !x.known);
+  const drop = x => {
+    const key = poolKey(x.lane), now = poolOf(x.lane);
+    savePrefs({ players: { ...prefs.players, [key]: { out: [...now.out, x.hero], added: now.added.filter(y => y !== x.hero) } } });
+  };
+  const physical = team.filter(x => !magic.includes(x));
+  const row = (name, ...text) => [h("dt", {}, name), h("dd", {}, ...text)];
+  // The rest of the first pick phase in the draft below.
+  const later = side => list((flow?.steps ?? []).slice(6 + (myTeam() ? 3 : 5), 12).filter(x => x.side === side).map(x => x.hero));
+  return h("dl", { className: "why" },
+    row("Contoh tim pro", `Saat lawan punya ${rival} dan hero ini terbuka: ${heroes.map(x => `${x.hero} diambil di ${of(x.reply)}`).join(", ")}.`),
+    row("Counter", `Melawan ${rival}: ${heroes.map(x => `${x.hero} menang ${of(x.versus)}`).join(", ")}.`),
+    row("Sinergi", `${names.join(" + ")} menang ${of(together)} bersama.${rare ? " Jarang dipasangkan, jadi bisa mengejutkan." : ""}`),
+    row("Komposisi", `${frontline.length ? `Frontline dari ${list(frontline)}.` : "Belum ada frontline."} ${!magic.length ? "Semua damage physical." : !physical.length ? "Semua damage magic."
+      : `Damage magic dari ${list(magic)}, physical dari ${list(physical)}.`}${phase ? ` Lebih kuat di ${phase} game.` : ""}`),
+    row("Merebut", ...(wanted.length ? [`${list(wanted.map(x => `${x.hero} (${percent(x.target)})`))} juga incaran `, foe(), " di pick berikutnya."] : ["Bukan incaran utama ", foe(), " di pick berikutnya."])),
+    flow && row("Lanjutan", foe(), ` kemungkinan mengambil ${later(1 - myTeam())}`, myTeam() ? `, lalu kamu ${later(1)}.` : "."),
+    rarely.length > 0 && row("Player", rarely.flatMap(x => [`Player ${LANE_NAMES[x.lane]}-mu jarang memakai ${x.hero}. `,
+      h("button", { type: "button", id: `cross-${x.hero}`, onclick: () => drop(x) }, `Coret ${x.hero}`), " "])));
+}
+
+const backToGame = () => h("div", { className: "choices", style: "margin: 0 0 10px" }, h("button", { type: "button", id: "all-offers",
+  onclick: () => { const asked = goal; showPath(0, 0, 0); if (asked) loadStrategies(); } }, "Kembali ke game plan"));
 
 function showPlan(p) {
   shown = planKey(p);
   flow = null;
   lockTurn(0);
-  // The plan is below the trades, and on narrow screens also below the list.
-  if (p.kind === "meta" || matchMedia("(max-width: 1080px)").matches) document.querySelector(".detail").scrollIntoView({ block: "start" });
+  // On narrow screens the plan is below the list.
+  if (matchMedia("(max-width: 1080px)").matches) document.querySelector(".detail").scrollIntoView({ block: "start" });
 }
 
 function strategyRows() {
   if (!ready()) return [h("p", { className: "hint" }, "Pilih dua tim untuk melihat strategi draft sebelum match.")];
   const me = myTeam();
   const team = t => h("button", { type: "button", id: `mine-${t}`, "aria-pressed": String(me === t),
-    onclick: () => { goal = null; shown = ""; savePrefs({ team: state.teams[t].team }); } }, teamName(t));
+    onclick: () => { goal = null; shown = ""; savePrefs({ team: state.teams[t].team, fixed: {} }); } }, teamName(t));
   const rows = [h("div", { className: `mode ${SIDES[me]}` }, h("span", {}, "Timku"),
     h("div", { className: "choices", role: "group", "aria-label": "Timku" }, team(0), team(1)),
-    h("p", {}, me ? "Side merah, pick kedua." : "Side biru, pick pertama."))];
-  // Results for the other side make no sense here: the trades depend on who picks first.
+    h("span", {}, me ? "Side merah, pick kedua." : "Side biru, pick pertama."), h("span", {}, "Contoh dari"),
+    h("div", { className: "choices", role: "group", "aria-label": "Contoh dari" }, Object.entries(REGIONS).map(([key, name]) =>
+      h("button", { type: "button", id: `region-${key}`, "aria-pressed": String(prefs.region === key), onclick: () => savePrefs({ region: key }) }, name))))];
+  // Results for the other side make no sense here: a game plan depends on who picks first.
   if (offers?.me !== me) return [...rows, h("p", { className: "hint" }, "Menghitung strategi…")];
   const plan = shownPlan();
   const offer = p => h("li", {}, h("button", { type: "button", id: `offer-${planKey(p)}`, className: "offer", "aria-pressed": String(p === plan),
     onclick: () => showPlan(p) }, h("b", {}, planTitle(p)), h("span", {}, `${signed(p.points)} poin`),
     h("small", {}, `Berhasil ${chance(p.chance)}, ${p.evidence === "data" ? "didukung data" : p.evidence}${inUse(p) ? ", dipakai" : ""}`)));
-  const none = goal ? (goal.kind === "get" ? `${goal.hero} dicoret dari semua hero pool timmu.` : "Tidak ada rencana untuk tujuan ini.")
-    : "Tidak ada strategi yang lebih baik dari kebiasaan tim ini. Coba tujuan sendiri.";
-  if (offers.meta) rows.push(tradeMap(plan));
+  const none = goal?.kind === "get" ? `${goal.hero} dicoret dari semua hero pool timmu.` : "Tidak ada rencana untuk tujuan ini.";
+  const single = h("details", { open: more || !!plan || !!goal, ontoggle: event => { more = event.target.open; } }, h("summary", {}, goal ? "Tujuanmu" : "Kejar atau cegah satu hero"),
+    h("p", { className: "note" }, "Poin adalah perkiraan tambahan peluang menang. Peluang berhasil berasal dari 400 simulasi draft; untuk hero yang sering di-ban, bisa sekitar 5 poin terlalu tinggi."),
+    h("ol", {}, offers.plans.map(offer)));
   rows.push(h("div", { className: `strategies ${SIDES[me]}` },
-    h("section", { className: "offers", "aria-label": "Strategi" }, h("h2", {}, goal ? "Tujuanmu" : "Usulan lain"),
-      goal && h("div", { className: "choices" }, h("button", { type: "button", id: "all-offers", onclick: () => { goal = null; shown = ""; render(); loadStrategies(); } }, "Lihat usulan lagi")),
-      h("ol", {}, offers.plans.map(offer))),
-    plan ? planDetail(plan) : h("section", { className: "detail" }, h("p", {}, none))),
-    h("p", { className: "group" }, h("b", {}, "Cara membaca."), " Rencana dihitung dari draft kosong. Poin adalah perkiraan tambahan peluang menang. Peluang berhasil berasal dari 400 simulasi draft, karena urutan pick tidak tercatat; untuk hero yang sering di-ban, bisa sekitar 5 poin terlalu tinggi."),
-    poolSection(me));
+    h("section", { className: "offers", "aria-label": "Hero prioritas" }, prioritySection(), single),
+    plan ? planDetail(plan) : goal ? h("section", { className: "detail" }, backToGame(), h("p", {}, none)) : gameDetail()), poolSection(me));
   return rows;
 }
 
@@ -1272,7 +1373,7 @@ function restore() {
   } catch { /* no saved draft yet, or its shape has changed */ }
   try {
     const kept = JSON.parse(localStorage.getItem(PLAN_STORE));
-    const heroes = [...Object.values(kept.players), kept.meta ?? { out: [], added: [] }].flatMap(x => [...x.out, ...x.added]);
+    const heroes = [...Object.values(kept.players), kept.meta ?? { out: [], added: [] }].flatMap(x => [...x.out, ...x.added]).concat(Object.keys(kept.fixed ?? {}));
     if (heroes.every(x => laneOrder.has(x))) prefs = { ...prefs, ...kept };
   } catch { /* no changes saved yet */ }
 }

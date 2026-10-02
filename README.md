@@ -98,24 +98,37 @@ In the test period, teams that picked more of the top 3 recommendations than the
 
 ### Draft strategies
 
-![Strategy page with the likely first moves of the opponent and the draft of both teams, turn by turn](docs/strategi.jpg)
+![Game plans for the second pick, and a tree with an answer to every likely first pick](docs/game-plan.jpg)
 
-The "Strategi" menu prepares a draft before the match. Choose your team, then start from the current meta, pick another proposed strategy, or set your own goal: get a hero ("Dapatkan") or keep it from the opponent ("Cegah lawan").
+The "Strategi" menu prepares a draft before the match. Choose your team, and the page proposes up to three complete game plans. The examples come from teams in Indonesia, the Philippines, and the world events (M-series and Mid Season Cup); "Contoh dari" limits them to one region.
 
-#### Priority heroes and what to trade for them
+#### Game plans and the scenario tree
 
-![Priority heroes with the two best answers to each, and whether to ban it or let it go](docs/pertukaran.jpg)
+- **Priority heroes** ("Hero prioritas") are the ten heroes those teams pick and ban most, with recent games counting more. You decide what happens to each: you ban it, the opponent bans it, nobody bans it, you take it, or the opponent takes it. The rest is filled in, and every plan adapts. You can add and remove heroes.
+- **A game plan** lists your bans, the hero you leave open ("Lepas") or first-pick, the two heroes you are after, what to take when one of them is gone, and a surprise for picks 4-5. A surprise is a hero your player knows well, but that is rare in the meta or that your team has not picked in its last 20 games.
+- **The tree** shows the most likely first picks of the opponent and your two best answers to each. If you pick first, it shows how the opponent may answer and what you take next.
+- **The reasons** behind an answer: how often top teams take these heroes in that position, their record against the opponent's hero (counter), their record together (synergy), what they add to the team, and whether the opponent wants them too. Records cover every tournament of the last 120 days and show the number of games, because many are small.
 
-The list holds the eight heroes that are picked and banned most right now, from all tournaments, with recent games counting more. You can add and remove heroes.
+Heroes are ranked by how often top teams take them in that position and by their win value. Whether your players use a hero does not change the ranking, but heroes they rarely play are marked and can be crossed out.
 
-- **Second pick:** if the opponent first-picks this hero, which two heroes are worth taking in return?
-- **First pick:** if you first-pick this hero and the opponent answers with two, which two should you add? "Tukar side" switches between both views.
-- **The verdict** compares letting the hero go ("Layak dilepas") or first-picking it ("Layak first pick") with banning it ("Lebih baik ban"), going for the same two heroes in both cases. "Seimbang" means the difference is under half a point.
-- **"Kejutan"** (surprise) marks pairs with a hero your player knows well, but that is rare in the meta or that your team has not picked in its last 20 games. **"Jarang dipasangkan"** marks two popular heroes that teams rarely pick together.
+What is known about the quality of these plans:
 
-Click a pair to see all 20 turns of that scenario. This is weak evidence: teams with the more valuable priority heroes won more often than their strength predicted in the validation period, but this was not proven in the test period. Surprises were not proven in either period. The values do not include counters between specific heroes.
+- It is not proven that following them wins more games.
+- Counter and synergy records are only shown, not used in the ranking, because they did not improve predictions in the test period.
+- Adding the replies of top teams does not make guesses about the opponent better or worse. In the test period, five guesses contained 47% of the heroes the opponent really picked with it, and 48% without it.
 
-#### Other strategies
+#### The draft turn by turn
+
+![The draft of both teams, turn by turn, with other options next to each turn](docs/strategi.jpg)
+
+- **The draft flow** ("Alur draft kedua tim") shows all 20 turns of both teams. Opponent turns show the most likely move and its chance at that turn. Yellow turns are the core of the plan, and your other turns are recommendations.
+- **How far to trust the opponent turns:** in the test period, the five most likely heroes covered 64% of the real bans 1-3, but only 26% of bans 4-5. Pick turns cannot be checked, because the pick order is not recorded.
+- **What if:** click another option, or click a turn and choose any hero. The turns after it are worked out again, so you can see how your plan holds up when the opponent does something else.
+- **Hero pool:** cross out heroes your players are not ready to use, or add new ones. These changes stay in your browser.
+
+#### Going after a single hero
+
+"Kejar atau cegah satu hero" lists smaller strategies, and "Dapatkan" (get) or "Cegah lawan" (deny) next to the hero list works out your own goal.
 
 | Strategy | Idea | Evidence |
 |---|---|---|
@@ -124,13 +137,8 @@ Click a pair to see all 20 turns of that scenario. This is weak evidence: teams 
 | **Ban**, or **Ambil lebih dulu** (take first) | Keep a hero away from the opponent | Weak |
 | **Flex** | Take a hero that fits two roles and decide its role last | Weak |
 
-- **The first moves of the opponent** come first: the heroes they are most likely to ban in bans 1-3 and to take with their first pick turns, given your plan.
-- **The draft flow** ("Alur draft kedua tim") shows all 20 turns of both teams. Opponent turns show the most likely move and its chance at that turn. Yellow turns are the strategy itself, and your other turns are recommendations.
-- **How far to trust the opponent turns:** in the test period, the five most likely heroes covered 64% of the real bans 1-3, but only 26% of bans 4-5. Pick turns cannot be checked, because the pick order is not recorded.
-- **What if:** click another option, or click a turn and choose any hero. The turns after it are worked out again, so you can see how your plan holds up when the opponent does something else.
 - **"Berhasil"** (success) is how often the plan works in 400 simulated drafts. In the test period the simulated chances were close to what happened. For heroes that are banned often, success can be about 5 points too high.
 - **"Poin"** (points) is the estimated gain in win chance, compared with both teams drafting as usual.
-- **Hero pool:** cross out heroes your players are not ready to use, or add new ones. These changes stay in your browser.
 
 "Pakai strategi ini" (use this strategy) shows the plan on the draft board, and saves it with your prediction so you can see later whether it worked.
 
@@ -223,8 +231,8 @@ Liquipedia API -> fetch -> parse -> features -> model -> predict -> app
 | [`predict.py`](mlbb/predict.py) | Turns a draft state into percentages |
 | [`analysis.py`](mlbb/analysis.py) | Computes win chances, draft strength, and the rubric |
 | [`recommend.py`](mlbb/recommend.py) | Ranks picks and bans by their estimated effect on the win chance |
-| [`meta.py`](mlbb/meta.py) | Finds the current priority heroes and the ones that would surprise an opponent |
-| [`strategy.py`](mlbb/strategy.py) | Simulates drafts to propose pre-match strategies |
+| [`meta.py`](mlbb/meta.py) | Learns how teams in Indonesia, the Philippines, and the world events draft right now |
+| [`strategy.py`](mlbb/strategy.py) | Builds game plans and simulates drafts to propose pre-match strategies |
 | [`records.py`](mlbb/records.py) | Saves predictions and scores them once the results are known |
 | [`series.py`](mlbb/series.py) | Computes the chance of winning a series from the score and format |
 | [`stats.py`](mlbb/stats.py) | Counts the most picked heroes of players and teams |

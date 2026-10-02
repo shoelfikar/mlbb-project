@@ -68,6 +68,8 @@ class StrategyRequest(BaseModel):
     out: dict[Lane, list[str]] = {}  # heroes taken out of my players' pools
     added: dict[Lane, list[str]] = {}
     goal: Goal | None = None
+    region: Literal["semua", "id", "ph"] = "semua"  # whose drafts are the example for the game plans
+    fixed: Annotated[dict[str, Literal["ban", "foe ban", "open", "take", "foe"]], Field(max_length=20)] = {}  # hero -> what must happen
     priority_out: Annotated[list[str], Field(max_length=200)] = []  # changes to the list of meta heroes
     priority_added: Annotated[list[str], Field(max_length=12)] = []
 
@@ -76,13 +78,11 @@ class ShownPlan(BaseModel):
     how: Literal["ban", "take"]
     heroes: Annotated[list[str], Field(min_length=1, max_length=3)]
     leave: Annotated[list[str], Field(max_length=3)] = []
-    spared: Annotated[list[str], Field(max_length=3)] = []  # heroes that nobody bans in this scenario
-    foe: str | None = None  # the hero the opponent opens with
 
 
 class FlowRequest(StrategyRequest):
-    plan: ShownPlan
-    locked: dict[Annotated[int, Field(ge=1, le=20)], str] = {}  # turn -> hero decided by the user
+    plan: ShownPlan | None = None  # a single goal; a game plan only has decided turns
+    locked: dict[Annotated[int, Field(ge=1, le=20)], str] = {}  # turn -> hero decided by the user or a game plan
 
 
 def team_options(games, rosters):
@@ -146,7 +146,7 @@ def create_app(predictor, analyst, games, rosters, record_file=records.RECORDS):
     options = {"teams": team_options(games, rosters), "heroes": hero_options(predictor.heroes, games),
                "until": games.date.max()}
     stats = PickStats(games)
-    strategist = Strategist(games, predictor.heroes, analyst.hero_weight)
+    strategist = Strategist(games, predictor.heroes, analyst)
     teams, heroes = {t["team"] for t in options["teams"]}, set(predictor.heroes)
 
     # The last game date seen by either the trained model or the history computed at startup.
@@ -179,11 +179,13 @@ def create_app(predictor, analyst, games, rosters, record_file=records.RECORDS):
     def prematch(request):
         """Check a strategy request; returns the predictions for an empty draft."""
         names = [hero for pool in (request.out, request.added) for heroes_ in pool.values() for hero in heroes_]
-        names += [*request.priority_out, *request.priority_added, *([request.goal.hero] if request.goal else [])]
+        names += [*request.priority_out, *request.priority_added, *request.fixed, *([request.goal.hero] if request.goal else [])]
         if isinstance(request, FlowRequest):
-            names += [*request.plan.heroes, *request.plan.leave, *request.plan.spared, *request.locked.values()]
-            names += [request.plan.foe] if request.plan.foe else []
-        if error := check(request.draft, teams, heroes) or unknown(names, heroes):
+            names += [*request.locked.values(), *([*request.plan.heroes, *request.plan.leave] if request.plan else [])]
+        limits = {"ban": 3, "foe ban": 3, "take": 2, "foe": 2 - request.me}
+        many = next((s for s, limit in limits.items() if list(request.fixed.values()).count(s) > limit), None)
+        error = many and f"Terlalu banyak hero dengan pilihan ini, paling banyak {limits[many]}"
+        if error := error or check(request.draft, teams, heroes) or unknown(names, heroes):
             raise HTTPException(422, error)
         sides = [side.model_copy(update={"picks": {}, "bans": []}) for side in request.draft.teams]
         return empty_chances(Draft(teams=sides, previous=request.draft.previous).model_dump_json())
@@ -213,12 +215,15 @@ def create_app(predictor, analyst, games, rosters, record_file=records.RECORDS):
     def strategy(request: StrategyRequest):
         goal = (request.goal.kind, request.goal.hero) if request.goal else None
         results, mine = prematch(request), request.draft.teams[request.me]
-        return strategist.plan(results, request.me, request.out, request.added, goal, (mine.team, mine.players),
-                               {"out": request.priority_out, "added": request.priority_added})
+        found = strategist.plan(results, request.me, request.out, request.added, goal)
+        return found | {"game": strategist.game(
+            results, request.me, request.out, request.added, request.region, request.fixed,
+            {"out": request.priority_out, "added": request.priority_added}, (mine.team, mine.players))}
 
     @app.post("/api/strategy/flow")
     def strategy_flow(request: FlowRequest):
-        out = strategist.flow(prematch(request), request.me, request.plan.model_dump(), request.out, request.added, request.locked)
+        out = strategist.flow(prematch(request), request.me, request.plan and request.plan.model_dump(), request.out, request.added,
+                              request.locked, request.region)
         picks = [{step["lane"]: step["hero"] for step in out["steps"] if step["kind"] == "pick" and step["side"] == side} for side in (0, 1)]
         previous = request.draft.previous
         lead = 2 * sum(game.winner == 0 for game in previous) - len(previous)
