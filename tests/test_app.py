@@ -17,7 +17,7 @@ EMPTY = {"teams": [{"team": "a", "coach": "ca", "players": [f"p1{i}" for i in ra
 
 
 @pytest.fixture(scope="module")
-def client():
+def client(tmp_path_factory):
     games = make_games()
     # Last game: team a's roam player is not recorded, so the last known one is used.
     games.loc[games.index[-1], "t1_roam_player"] = ""
@@ -26,7 +26,8 @@ def client():
     rosters = pd.DataFrame([("R", "a", "p10", "Pemain Satu", "exp", True), ("R", "a", "sub", "Cadangan", "", False),
                             ("R", "a", "ca", "Pelatih", "head coach", False)],
                            columns=["root", "team", "player", "name", "role", "starter"])
-    return TestClient(create_app(Predictor(bundle, games), Analyst(games, make_info(), HEROES), games, rosters))
+    return TestClient(create_app(Predictor(bundle, games), Analyst(games, make_info(), HEROES), games, rosters,
+                                 tmp_path_factory.mktemp("app") / "records" / "p.jsonl"))
 
 
 def test_page_and_options(client):
@@ -62,8 +63,56 @@ def test_predict_follows_the_draft(client):
     blue, red = client.post("/api/predict", json=draft).json()["teams"]
     assert set(blue["picks"]) == set(LANES) - {"mid"} and set(red["picks"]) == set(LANES)
     assert red["bans"] == []
-    shown = {tip["hero"] for side in (blue, red) for tips in [*side["picks"].values(), side["bans"]] for tip in tips}
+    assert set(blue["recommend"]["picks"]) == set(blue["picks"]) and red["recommend"]["bans"] == []
+    shown = {tip["hero"] for side in (blue, red) for kind in (side, side["recommend"])
+             for tips in [*kind["picks"].values(), kind["bans"]] for tip in tips}
     assert not shown & set(HEROES[1:8])
+
+
+def test_series_chance_follows_score_and_format(client):
+    def series(**change):
+        return client.post("/api/predict", json=EMPTY | change).json()["analysis"]
+
+    game = {"picks": [HEROES[:5], HEROES[5:10]], "bans": [[], []], "winner": 0}
+    single = series(best_of=1)
+    assert single["series"] == pytest.approx(single["win"])
+    assert series(previous=[game])["series"] > series()["series"] > series(previous=[game | {"winner": 1}])["series"]
+    assert series(previous=[game] * 2)["series"] is None and series(previous=[game] * 2, best_of=5)["series"] > 0.5
+    assert client.post("/api/predict", json=EMPTY | {"best_of": 4}).status_code == 422
+
+
+def test_strategies_ignore_the_current_draft(client):
+    ask = lambda **change: client.post("/api/strategy", json={"draft": EMPTY, "me": 0} | change)
+    started = copy.deepcopy(EMPTY)
+    started["teams"][1]["bans"] = ["H01"]
+    empty = ask().json()
+    assert set(empty["pool"]) == set(LANES) and ask(draft=started).json() == empty
+    game = ask(priority_added=["H03"], fixed={"H04": "take"}).json()["game"]
+    assert "H03" in [x["hero"] for x in game["heroes"]] and [plan["first"] for plan in game["plans"]] == ["H04"]
+    goal = ask(goal={"kind": "deny", "hero": "H03"}).json()["plans"]
+    assert goal and all(plan["kind"] == "deny" and plan["heroes"] == ["H03"] for plan in goal)
+    flow = lambda **change: client.post("/api/strategy/flow", json={"draft": started, "me": 0, "plan": {"how": "ban", "heroes": ["H03"]}} | change)
+    body = flow(locked={"2": "H05"}).json()
+    assert [step["hero"] for step in body["steps"][:2]] == ["H03", "H05"] and 0 < body["win"] < 1 and 0 < body["draft"] < 1
+    for bad in ({"locked": {"21": "H05"}}, {"locked": {"2": "Zilong"}}, {"plan": {"how": "ban", "heroes": ["Zilong"]}},
+                {"region": "zz"}):
+        assert flow(**bad).status_code == 422
+    for bad in ({"goal": {"kind": "get", "hero": "Zilong"}}, {"out": {"mid": ["Zilong"]}}, {"me": 2}, {"priority_added": ["Zilong"]},
+                {"fixed": {"Zilong": "ban"}}, {"fixed": {"H01": "pick"}}, {"fixed": {f"H0{n}": "ban" for n in range(4)}}):
+        assert ask(**bad).status_code == 422
+
+
+def test_predictions_are_saved_at_two_stages(client):
+    full = copy.deepcopy(EMPTY)
+    for t, side in enumerate(full["teams"]):
+        side["picks"] = dict(zip(LANES, HEROES[5 * t:]))
+    half = copy.deepcopy(EMPTY)
+    half["teams"][0]["bans"] = ["H01"]
+    assert client.get("/api/records").json()["records"] == []
+    assert [client.post("/api/records", json=draft).status_code for draft in (EMPTY, half, full)] == [201, 422, 201]
+    out = client.get("/api/records").json()
+    assert [row["stage"] for row in out["records"]] == ["full", "empty"]
+    assert out["records"][1]["win"] == round(client.post("/api/predict", json=EMPTY).json()["analysis"]["win"], 4)
 
 
 @pytest.mark.parametrize("change, message", [

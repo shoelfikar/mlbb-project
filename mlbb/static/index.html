@@ -50,12 +50,15 @@ h1, h2, p { margin: 0; }
 .red .name { flex-direction: row-reverse; }
 .odds { flex: none; min-width: 62px; text-align: center; font: 600 26px/1 var(--condensed); font-variant-numeric: tabular-nums; color: var(--side); }
 .odds small { display: block; font: 13px/1.2 "Avenir Next", "Segoe UI", system-ui, sans-serif; color: var(--muted); }
+.odds .series { margin-top: 4px; white-space: nowrap; }
+.odds .series b { color: var(--side); font-size: 15px; }
+.format { margin-top: 4px; padding: 1px 2px; border: 1px solid #b9c2d8; border-radius: 4px; background: #fff; font-size: 13px; }
 .stale .odds { opacity: .45; }
 .head p { margin-top: 6px; min-height: 21px; font-size: 13px; color: var(--muted); }
 .head .few { color: var(--ink); font-weight: 600; }
 .red.head, .red.head input { text-align: right; }
 .score { font: 600 26px/1 var(--condensed); font-variant-numeric: tabular-nums; }
-.score small { display: block; margin-bottom: 4px; font: 600 13px/1.2 "Avenir Next", "Segoe UI", system-ui, sans-serif; }
+.score small { color: inherit; display: block; margin-bottom: 4px; font: 600 13px/1.2 "Avenir Next", "Segoe UI", system-ui, sans-serif; }
 
 .lane, .bans { display: grid; grid-template-columns: 148px minmax(0, 1fr); gap: 10px; }
 .red.lane, .red.bans { grid-template-columns: minmax(0, 1fr) 148px; }
@@ -115,6 +118,15 @@ h1, h2, p { margin: 0; }
 .aspect span { position: relative; }
 .spine.small { font-size: 12px; }
 .stale .aspect, .stale .summary { opacity: .45; }
+
+/* Habit or recommendation: one switch for the whole board, so the two lists are never mixed. */
+.mode { --side: var(--ink); grid-column: 1 / -1; display: flex; flex-wrap: wrap; gap: 6px 14px; align-items: center; justify-content: center;
+  padding: 8px 10px; background: #fff; border-bottom: 1px solid #d5dbe8; font-size: 13px; color: var(--muted); text-align: center; }
+.mode .choices { margin: 0; color: var(--ink); }
+.tip.gain b { width: 40px; }
+.no-tip { padding: 0 4px; font-size: 13px; line-height: var(--row); color: var(--muted); }
+.blue .no-tip { text-align: right; }
+.spine small { font-size: 12px; font-weight: 400; color: var(--muted); }
 
 .hint { grid-column: 1 / -1; padding: 28px 24px; background: #fff; text-align: center; }
 
@@ -181,15 +193,138 @@ h1, h2, p { margin: 0; }
 .top .gone small { margin-left: 8px; padding: 1px 6px; border-radius: 4px; background: var(--ink); color: #fff; font: 12px/1.4 "Avenir Next", "Segoe UI", system-ui, sans-serif; }
 .empty { margin-top: 16px; }
 
+/* Saved predictions */
+.records { --side: var(--ink); }
+.records h3 { margin: 18px 0 0; font: 600 20px/1.2 var(--condensed); }
+.records .result { margin-top: 4px; }
+.records td { padding-block: 6px; vertical-align: top; }
+.records td small { display: block; font: 13px/1.35 "Avenir Next", "Segoe UI", system-ui, sans-serif; color: var(--muted); }
+
+/* Menu and pre-match strategies */
+.menu { display: flex; gap: 4px; padding: 8px 10px 0; background: var(--pool); }
+.menu a { padding: 7px 16px 8px; border-radius: 6px 6px 0 0; color: #c3cce4; text-decoration: none; }
+.menu a:hover { background: #2c3a63; }
+.menu a[aria-current] { background: #fff; color: var(--ink); font-weight: 600; }
+.reminder { grid-column: 1 / -1; padding: 8px 24px; background: #fff; border-bottom: 1px solid #d5dbe8; text-align: center; font-size: 14px; }
+.reminder a { color: inherit; }
+.strategies { grid-column: 1 / -1; display: grid; grid-template-columns: 330px minmax(0, 1fr); background: #fff; min-height: 420px; transition: opacity .15s; }
+.stale .strategies { opacity: .45; }
+.strategies h2 { font: 600 26px/1.15 var(--condensed); }
+.strategies h3 { margin: 0; font: 600 19px/1.2 var(--condensed); }
+/* Priority heroes: what happens to each of them before the first pick */
+.priority { display: grid; gap: 4px; margin: 10px 0 0; padding: 0; list-style: none; }
+.priority li { display: grid; grid-template-columns: minmax(0, 1fr) 150px 28px; gap: 2px 6px; align-items: center; padding: 4px 0; border-top: 1px solid #e3e7f0; }
+.priority b { display: block; font: 600 18px/1.15 var(--condensed); }
+.priority small { display: block; font-size: 12px; line-height: 1.3; color: var(--muted); }
+.priority select { width: 100%; height: 34px; padding: 0 4px; border: 1px solid #b9c2d8; border-radius: 6px; background: #fff; font-size: 13px; }
+.priority select.set { border-color: var(--ink); background: var(--turn); font-weight: 600; }
+.drop { width: 28px; height: 34px; padding: 0; border: 0; border-radius: 6px; background: none; color: var(--muted); }
+.drop:hover { background: #eef1f7; color: var(--ink); }
+.offers details { margin-top: 16px; border-top: 1px solid #d5dbe8; padding-top: 10px; }
+.offers summary { cursor: pointer; font-weight: 600; }
+/* Ready-made game plans */
+.plans { display: grid; grid-template-columns: repeat(auto-fit, minmax(190px, 1fr)); gap: 10px; margin: 12px 0 0; padding: 0; list-style: none; }
+.plan { display: flex; flex-direction: column; align-items: stretch; width: 100%; height: 100%; padding: 10px 11px 12px; border: 1.5px solid #d5dbe8; border-radius: 6px; background: #fff; text-align: left; }
+.plan:hover { border-color: var(--side); }
+.plan[aria-pressed=true] { border-color: var(--side); background: color-mix(in srgb, var(--bar) 35%, #fff); }
+.plan b { display: block; margin-bottom: 4px; font: 600 22px/1.15 var(--condensed); }
+.plan span { display: grid; grid-template-columns: 54px minmax(0, 1fr); gap: 8px; padding-top: 3px; font-size: 14px; line-height: 1.35; }
+.plan i { font-style: normal; color: var(--muted); }
+/* Scenario tree: the trunk is the opponent's move, the branches are my answers. */
+.detail section { margin-top: 22px; }
+.tree { margin: 10px 0 0; padding: 0; list-style: none; }
+.tree > li { display: grid; grid-template-columns: 210px minmax(0, 1fr); }
+.trunk { position: relative; padding: 10px 26px 10px 0; }
+.trunk::after { content: ""; position: absolute; top: 28px; right: 0; width: 20px; border-top: 2px solid #b9c2d8; }
+.trunk b { display: block; padding: 5px 12px; border-radius: 6px; background: var(--foe); color: #fff; font: 600 18px/1.3 var(--condensed); }
+.trunk small { display: block; margin-top: 3px; font-size: 13px; color: var(--muted); }
+.leaves { padding: 10px 0 10px 14px; border-left: 2px solid #b9c2d8; }
+.leaves > div:first-child { display: flex; flex-wrap: wrap; gap: 6px; }
+.leaves button.answer { min-height: 36px; padding: 4px 12px; border: 1.5px solid var(--side); border-radius: 6px; background: #fff; font: 600 18px/1.3 var(--condensed); }
+.leaves button.answer:hover { background: color-mix(in srgb, var(--bar) 35%, #fff); }
+.leaves button.answer[aria-pressed=true] { background: var(--side); color: #fff; }
+.why { display: grid; grid-template-columns: 116px minmax(0, 1fr); gap: 4px 12px; margin: 10px 0 0; font-size: 14px; }
+.why dt { font-weight: 600; }
+.why dd { margin: 0; max-width: 68ch; }
+.why button { min-height: 28px; padding: 1px 8px; border: 1px solid #b9c2d8; border-radius: 6px; background: #fff; font-size: 13px; }
+.offers { padding: 16px 14px 20px; border-right: 1px solid #d5dbe8; }
+.offers ol { display: grid; gap: 6px; margin: 10px 0 0; padding: 0; list-style: none; }
+.offer { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 2px 10px; width: 100%; padding: 8px 10px; border: 1.5px solid #d5dbe8;
+  border-radius: 6px; background: #fff; text-align: left; }
+.offer:hover { border-color: var(--side); }
+.offer[aria-pressed=true] { border-color: var(--side); background: color-mix(in srgb, var(--bar) 35%, #fff); }
+.offer b { font: 600 18px/1.2 var(--condensed); }
+.offer span { font: 600 18px/1.2 var(--condensed); font-variant-numeric: tabular-nums; white-space: nowrap; }
+.offer small { grid-column: 1 / -1; font-size: 13px; color: var(--muted); }
+.detail { padding: 16px 20px 24px; }
+.detail p { margin-top: 6px; max-width: 72ch; }
+.detail .note { font-size: 13px; color: var(--muted); }
+/* The draft turn by turn: blue on the left, red on the right, like the board. The free side shows the other options. */
+.likely { display: grid; grid-template-columns: 1fr 1fr; gap: 6px 20px; margin-top: 14px; }
+.likely h3 { grid-column: 1 / -1; }
+.likely h4 { margin: 0 0 2px; font-size: 13px; font-weight: 400; color: var(--muted); }
+.likely .tips { min-height: 0; }
+.likely .tip, .blue .likely .tip { flex-direction: row; text-align: left; }
+.likely .tip:hover { background: none; }
+.likely .tip i, .blue .likely .tip i { inset: 1px auto 1px 0; border-radius: 0 3px 3px 0; }
+.columns { display: flex; justify-content: space-between; gap: 34px; margin-top: 14px; font: 600 17px/1.2 var(--condensed); }
+.columns > :last-child { text-align: right; }
+.columns small { display: block; font-size: 14px; font-weight: 400; color: var(--muted); }
+.flow { margin: 6px 0 0; padding: 0; list-style: none; }
+.flow .phase { margin: 12px 0 4px; text-align: center; font: 600 19px/1.2 var(--condensed); }
+.turn-row { display: grid; grid-template-columns: minmax(0, 1fr) 34px minmax(0, 1fr); align-items: center; padding: 2px 0; }
+.turn-row > b { text-align: center; font: 600 16px/1 var(--condensed); font-variant-numeric: tabular-nums; color: var(--muted); }
+.turn-row.red .move { order: 3; }
+.turn-row.red > b { order: 2; }
+.move { display: flex; gap: 10px; align-items: center; width: 100%; min-height: 40px; padding: 4px 12px; border: 1.5px solid var(--side); border-radius: 6px;
+  background: var(--side); color: #fff; text-align: left; }
+.turn-row.red .move { flex-direction: row-reverse; text-align: right; }
+.move b { font: 600 19px/1.15 var(--condensed); }
+.move small { font-size: 12px; }
+.move.ban { background: #fff; color: var(--ink); }
+.move.ban b { text-decoration: line-through; text-decoration-color: var(--side); text-decoration-thickness: 2px; }
+.move.main { border-color: var(--ink); background: var(--turn); color: var(--ink); }
+.move[aria-pressed=true] { box-shadow: 0 0 0 3px var(--turn); }
+.others { display: flex; flex-wrap: wrap; gap: 4px; align-items: center; font-size: 13px; }
+.turn-row.red .others { justify-content: flex-end; }
+.others button { min-height: 28px; padding: 1px 8px; border: 1px solid #b9c2d8; border-radius: 6px; background: #fff; }
+.others button:hover { border-color: var(--side); }
+.outcome { margin-top: 14px; padding: 12px 14px; border-radius: 6px; background: #eef1f7; }
+.outcome p:first-child { margin: 0; font-weight: 600; }
+.outcome .choices { margin-top: 8px; }
+.detail .use { margin-top: 14px; min-height: 36px; padding: 4px 16px; border: 1px solid var(--ink); border-radius: 6px; background: var(--ink); color: #fff; font-weight: 600; }
+.detail .use[aria-pressed=true] { background: #fff; color: var(--ink); }
+.my-pool { grid-column: 1 / -1; padding: 16px 20px 24px; border-top: 1px solid #d5dbe8; background: #fff; }
+.my-pool h2 { font: 600 22px/1.2 var(--condensed); }
+.my-pool > p { font-size: 13px; color: var(--muted); }
+.pool-lane { display: grid; grid-template-columns: 150px minmax(0, 1fr); gap: 4px 12px; align-items: start; margin-top: 10px; }
+.pool-lane > div:first-child { padding-top: 4px; font-weight: 600; }
+.pool-lane small { display: block; font-size: 13px; font-weight: 400; color: var(--muted); }
+.chips { display: flex; flex-wrap: wrap; gap: 5px; }
+.chips button, .chips input { height: 32px; padding: 0 10px; border: 1px solid var(--side); border-radius: 6px; background: #fff; font-size: 14px; }
+.chips button:hover { background: color-mix(in srgb, var(--bar) 35%, #fff); }
+.chips button[aria-pressed=false] { border-color: #b9c2d8; color: var(--muted); text-decoration: line-through; }
+.chips input { width: 130px; border: 1px dashed #8b96b5; }
+.chips input::placeholder { color: var(--muted); opacity: 1; }
+.pool .choices { margin: 0; }
+.pool .choices button { flex: 1; color: var(--ink); --side: var(--turn); }
+.pool .choices button[aria-pressed=true] { color: var(--ink); font-weight: 600; }
+
 /* Two columns of ban suggestions only fit on a wide board. */
 @container (max-width: 960px) {
   .bans .tips { grid-template: none / 1fr; grid-auto-flow: row; }
   .bans .tips li:nth-child(n + 6) { display: none; }
+  .strategies { grid-template-columns: minmax(0, 1fr); }
+  .offers { border-right: 0; border-bottom: 1px solid #d5dbe8; }
+  .offers ol { grid-template-columns: repeat(auto-fill, minmax(240px, 1fr)); }
+  .offers .priority { grid-template-columns: repeat(auto-fill, minmax(300px, 1fr)); column-gap: 24px; }
 }
 @media (max-width: 1080px) {
   body { display: block; }
   .pool { position: sticky; top: auto; bottom: 0; height: auto; gap: 8px; padding: 10px 14px; }
   .heroes { flex: none; max-height: 24vh; grid-template-columns: repeat(auto-fill, minmax(118px, 1fr)); }
+  /* On the strategy page the list is only needed for an own goal. */
+  .goal .search:placeholder-shown + .heroes { display: none; }
 }
 @media (max-width: 720px) {
   .board { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); }
@@ -202,11 +337,31 @@ h1, h2, p { margin: 0; }
   .head input { font-size: 18px; }
   .picked { font-size: 26px; min-height: 60px; }
   .aspect { padding: 0 8px; }
+  .turn-row { grid-template-columns: minmax(0, 1fr) 26px minmax(0, 1fr); }
+  .move { padding-inline: 8px; }
+  .move, .turn-row.red .move { display: block; }
+  .move small { display: block; }
+  .others button { min-height: 32px; }
+  .detail, .my-pool { padding-inline: 14px; }
+  /* The opponent's move goes above my answers. */
+  .tree > li { grid-template-columns: minmax(0, 1fr); padding-top: 8px; }
+  .trunk { padding: 0; }
+  .trunk::after { display: none; }
+  .trunk b { display: inline-block; }
+  .leaves { margin-left: 14px; }
+  .why { grid-template-columns: minmax(0, 1fr); gap: 0; }
+  .why dd { margin-bottom: 6px; }
+  .pool-lane { grid-template-columns: minmax(0, 1fr); }
   .odds { min-width: 44px; font-size: 20px; }
   .head .name { gap: 6px; }
   .top > div { padding: 12px; }
   .top td, .top th { padding-inline: 4px; }
   .top .last { display: none; }
+  /* Three text columns do not fit, so the match gets its own line. */
+  .records .list thead { display: none; }
+  .records .list tr { display: grid; grid-template-columns: 1fr 1fr; padding-block: 6px; border-top: 1px solid #e3e7f0; }
+  .records .list td { height: auto; padding-block: 2px; border: 0; }
+  .records .list td:first-child { grid-column: 1 / -1; }
   .top .gone small { display: table; margin: 2px 0 4px; }
   /* The hero list only appears while searching, so the board stays visible. */
   .search:placeholder-shown + .heroes, .now p { display: none; }
@@ -219,6 +374,7 @@ h1, h2, p { margin: 0; }
 <body>
 <h1 class="sr">Papan draft MLBB</h1>
 <div class="left">
+  <nav class="menu" id="menu" aria-label="Menu"></nav>
   <main class="board" id="board"></main>
   <footer class="source" id="source"></footer>
 </div>
@@ -230,7 +386,9 @@ h1, h2, p { margin: 0; }
   <div class="actions" id="actions"></div>
 </aside>
 <datalist id="teams"></datalist>
+<datalist id="all-heroes"></datalist>
 <dialog class="top" id="top" aria-labelledby="top-title"></dialog>
+<dialog class="top records" id="records" aria-labelledby="records-title"></dialog>
 <script>
 const LANES = ["exp", "jungle", "mid", "gold", "roam"];
 const LANE_NAMES = { exp: "EXP", jungle: "Jungle", mid: "Mid", gold: "Gold", roam: "Roam" };
@@ -239,20 +397,38 @@ const SIDES = ["blue", "red"];
 const ORDER = [["bans", [0, 1, 0, 1, 0, 1]], ["picks", [0, 1, 1, 0, 0, 1]], ["bans", [1, 0, 1, 0]], ["picks", [1, 0, 0, 1]]]
   .flatMap(([kind, turns]) => turns.map(t => ({ kind, t })));
 const BAR_FULL = 0.5; // probability that fills the whole bar
+const GAIN_FULL = 5; // points that fill the whole bar
 const STORE = "mlbb-draft";
+const PLAN_STORE = "mlbb-strategy"; // my team and my changes to the hero pools
 const $ = id => document.getElementById(id);
 
 const emptyTeam = () => ({ team: "", coach: "", players: ["", "", "", "", ""], picks: {}, bans: [] });
-const emptyState = () => ({ teams: [emptyTeam(), emptyTeam()], previous: [] });
+const emptyState = () => ({ teams: [emptyTeam(), emptyTeam()], previous: [], best_of: 3, strategy: null });
 let options, teamOf, laneOrder;
 let state = emptyState();
 let undo = [];
 let chosen = null;   // clicked slot: {t, kind, key}; key = lane or ban number
 let tips = null;     // latest server response
 let analysis = null;
+let advice = false;  // show recommendations instead of habits
 let stale = false;
+let saved = null;    // draft that was last saved, to show that it worked
 let justPicked = null;
 let request = null;
+let page = "board";  // "board" or "strategy"
+// players: id -> {out: [heroes], added: [heroes]}; fixed: hero -> what must happen to it in this match
+let prefs = { team: "", players: {}, meta: { out: [], added: [] }, region: "semua", fixed: {} };
+let goal = null;     // own goal: {kind, hero}
+let goalKind = "get";
+let offers = null;   // latest strategies: {pool, plans, game}
+let shown = "";      // key of the single goal on screen; empty for a game plan
+let path = [0, 0, 0]; // game plan, scenario, and answer on screen
+let more = false;    // whether the list of single goals is open
+let planRequest = null;
+let flow = null;     // the draft turn by turn for the strategy on screen
+let locked = {};     // turn -> hero, decided by the user
+let editing = null;  // turn that is waiting for a hero
+let flowRequest = null;
 
 // Text always goes in as a node, because team and player names come from the wiki.
 function h(tag, props = {}, ...children) {
@@ -283,6 +459,8 @@ function turn() {
 
 // ---------- state changes ----------
 
+const myTeam = () => state.teams[1].team && state.teams[1].team === prefs.team ? 1 : 0;
+
 function commit(change) {
   undo.push(JSON.stringify(state));
   change();
@@ -292,8 +470,10 @@ function commit(change) {
 function after() {
   chosen = null;
   try { localStorage.setItem(STORE, JSON.stringify(state)); } catch { /* the draft still works without storage */ }
+  storePrefs();
   render();
   refresh();
+  loadStrategies();
 }
 
 function setTeam(t, value) {
@@ -305,10 +485,11 @@ function setTeam(t, value) {
   // The old draft and series belong to the previous pair of teams.
   commit(() => {
     const other = state.teams[1 - t];
-    state = emptyState();
+    state = { ...emptyState(), best_of: state.best_of };
     state.teams[1 - t] = { ...other, picks: {}, bans: [] };
     if (team) Object.assign(state.teams[t], { team: name, coach: team.coach, players: [...team.players] });
-    tips = analysis = null;
+    tips = analysis = goal = null;
+    prefs.fixed = {};
   });
   if (ready()) focusSearch();
 }
@@ -345,6 +526,9 @@ function swapSides() {
   commit(() => {
     state.teams.reverse();
     for (const game of state.previous) { game.picks.reverse(); game.bans.reverse(); game.winner = 1 - game.winner; }
+    if (state.strategy) state.strategy.me = 1 - state.strategy.me;
+    if (state.strategy?.kind === "meta") state.strategy = null; // a game plan depends on who picks first
+    prefs.fixed = {};
     tips?.reverse();
     analysis = null;
   });
@@ -353,6 +537,7 @@ function swapSides() {
 function finishGame(winner) {
   commit(() => {
     state.previous.push({ picks: state.teams.map(t => LANES.map(l => t.picks[l])), bans: state.teams.map(t => t.bans), winner });
+    state.strategy = goal = null;
     clearDraft();
   });
 }
@@ -398,16 +583,20 @@ const showError = text => { $("error").textContent = text; };
 
 function tipList(t, kind, key) {
   const used = usedHeroes();
-  const list = (kind === "bans" ? tips?.[t].bans : tips?.[t].picks[key]) ?? [];
-  const label = kind === "bans" ? "Saran ban" : `Saran ${LANE_NAMES[key]}`;
-  return h("ol", { className: "tips", "aria-label": `${label} ${state.teams[t].team}` }, list.filter(tip => !used.has(tip.hero)).map(tip => {
+  const source = advice ? tips?.[t].recommend : tips?.[t];
+  const list = ((kind === "bans" ? source?.bans : source?.picks[key]) ?? []).filter(tip => !used.has(tip.hero));
+  const label = `${advice ? "Rekomendasi" : "Saran"} ${kind === "bans" ? "ban" : LANE_NAMES[key]}`;
+  const open = kind === "picks" || state.teams[t].bans.length < 5;
+  return h("ol", { className: "tips", "aria-label": `${label} ${state.teams[t].team}` }, list.map(tip => {
     const bar = h("i");
-    bar.style.width = `${Math.min(tip.p / BAR_FULL, 1) * 100}%`;
-    return h("li", {}, h("button", { className: "tip", type: "button", title: `${tip.hero} ${percent(tip.p)}`,
-      "aria-label": `${kind === "bans" ? "Ban" : "Pick"} ${tip.hero}, peluang ${percent(tip.p)}`,
+    bar.style.width = `${Math.min(advice ? tip.points / GAIN_FULL : tip.p / BAR_FULL, 1) * 100}%`;
+    const value = advice ? signed(tip.points) : percent(tip.p);
+    const detail = !advice ? `peluang ${value}` : `${value} poin${tip.p ? `, peluang dipakai ${percent(tip.p)}` : ""}`;
+    return h("li", {}, h("button", { className: `tip${advice ? " gain" : ""}`, type: "button", title: `${tip.hero}, ${detail}`,
+      "aria-label": `${kind === "bans" ? "Ban" : "Pick"} ${tip.hero}, ${detail}`,
       onclick: () => place(tip.hero, { t, kind, key: kind === "bans" ? state.teams[t].bans.length : key }) },
-      bar, h("b", {}, percent(tip.p)), h("span", {}, tip.hero)));
-  }));
+      bar, h("b", {}, value), h("span", {}, tip.hero)));
+  }), advice && tips && open && !list.length && h("li", { className: "no-tip" }, "Tidak ada yang menonjol"));
 }
 
 function slotButton(t, kind, key, hero, text) {
@@ -429,11 +618,23 @@ function headCell(t) {
     // Deferred so Tab finishes moving the focus before the board is redrawn.
     onchange: event => setTimeout(setTeam, 0, t, event.target.value) });
   const win = analysis && Math.round(analysis.win * 100);
+  // Best of 1: the series is this game.
+  const series = analysis && state.best_of > 1 && analysis.series !== null && Math.round(analysis.series * 100);
   return h("section", { className: `cell head ${SIDES[t]}` },
-    h("div", { className: "name" }, input, analysis && h("div", { className: "odds" }, `${t ? 100 - win : win}%`, h("small", {}, "menang"))),
+    h("div", { className: "name" }, input, analysis && h("div", { className: "odds" }, `${t ? 100 - win : win}%`, h("small", {}, "menang"),
+      Number.isInteger(series) && h("small", { className: "series" }, h("b", {}, `${t ? 100 - series : series}%`), " seri"))),
     !info ? h("p", {}, "Ketik nama tim, lalu pilih dari daftar") : h("div", { className: "about" }, info.recent < 10 ? h("p", { className: "few" }, `Data sedikit: ${info.recent} game dalam 60 hari terakhir. Saran lebih mengikuti meta.`)
       : h("p", {}, `${info.games} game, terakhir ${shortDate(info.last)}${info.coach ? `. Coach ${info.coach}` : ""}`),
       h("button", { type: "button", className: "more", id: `top-${t}`, onclick: () => openTop(t, null) }, "Hero andalan")));
+}
+
+function modeRow() {
+  const choice = (id, text, value) => h("button", { type: "button", id: `mode-${id}`, "aria-pressed": String(advice === value),
+    onclick: () => { advice = value; render(); } }, text);
+  return h("div", { className: "mode" },
+    h("div", { className: "choices", role: "group", "aria-label": "Isi saran" }, choice("habit", "Kebiasaan", false), choice("advice", "Rekomendasi", true)),
+    h("p", { "aria-live": "polite" }, advice ? "Perkiraan tambahan poin peluang menang dibanding pilihan biasa. Ban masih bukti lemah."
+      : "Peluang tim ini akan mem-ban atau memakai hero itu."));
 }
 
 function bansCell(t) {
@@ -492,6 +693,7 @@ function summary(a) {
   return h("section", { className: "summary" }, h("h2", {}, ...title),
     h("p", {}, "Paling berpengaruh pada peluang menang: ", ...heroes, "."),
     Math.abs(early) >= 0.02 && h("p", {}, "Game yang selesai di bawah 13 menit lebih menguntungkan ", teamName(early > 0 ? 0 : 1), "."),
+    a.score !== 0 && h("p", {}, `Skor seri menambah peluang menang `, teamName(a.score > 0 ? 0 : 1), ` sekitar ${Math.abs(a.score * 100).toLocaleString("id-ID", { maximumFractionDigits: 1 })} poin.`),
     h("p", {}, `Dari kekuatan tim saja, peluang menangnya ${sides(a.team).map(x => x.text).join(" banding ")}.`));
 }
 
@@ -601,22 +803,497 @@ function renderTop(data) {
   $(focused)?.focus();
 }
 
+// ---------- strategies ----------
+
+const list = names => names.join(" dan ");
+const planName = p => ({ get: `dapatkan ${list(p.heroes)}`, trade: `buka ${list(p.heroes)}`, deny: `cegah ${list(p.heroes)}`, flex: `flex ${list(p.heroes)}`,
+  meta: p.foe ? `lepas ${p.foe}, ambil ${list(p.heroes)}` : `first pick ${p.heroes[0]}, lalu ${list(p.heroes.slice(1))}` })[p.kind];
+const planKey = p => `${p.kind} ${p.how} ${p.heroes}${p.foe ? ` vs ${p.foe}` : ""}`;
+const capital = text => text[0].toUpperCase() + text.slice(1);
+const planTitle = p => p.kind !== "deny" ? capital(planName(p)) : p.how === "ban" ? `Ban ${p.heroes[0]}` : `Ambil ${p.heroes[0]} lebih dulu`;
+// A simulation cannot promise 100% unless the turn order does.
+const chance = p => p < 1 && p > 0.99 ? ">99%" : percent(p);
+const inUse = p => state.strategy?.key === planKey(p) && state.strategy.me === myTeam();
+
+// Changes belong to the player, so they follow a player who moves to another role.
+const poolKey = lane => state.teams[myTeam()].players[LANES.indexOf(lane)] || `${state.teams[myTeam()].team}/${lane}`;
+const poolOf = lane => prefs.players[poolKey(lane)] ?? { out: [], added: [] };
+
+function storePrefs() {
+  try { localStorage.setItem(PLAN_STORE, JSON.stringify(prefs)); } catch { /* it still works until the page is closed */ }
+}
+
+function savePrefs(change) {
+  prefs = { ...prefs, ...change };
+  storePrefs();
+  render();
+  loadStrategies();
+}
+
+function setGoal(hero) {
+  goal = { kind: goalKind, hero };
+  shown = "";
+  $("search").value = "";
+  render();
+  loadStrategies();
+}
+
+async function loadStrategies() {
+  planRequest?.abort();
+  planRequest = null;
+  locked = {};
+  editing = null;
+  path = [0, 0, 0];
+  if (page !== "strategy") return;
+  if (!ready()) { offers = flow = null; return; }
+  const mine = planRequest = new AbortController(), me = myTeam();
+  $("board").classList.add("stale");
+  let error = "";
+  try {
+    const response = await fetch("/api/strategy", { method: "POST", signal: mine.signal, headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ ...strategyInput(), goal }) });
+    if (!response.ok) throw new Error();
+    offers = { ...await response.json(), me };
+  } catch {
+    if (mine.signal.aborted) return;
+    offers = null;
+    error = "Strategi gagal dihitung. Pastikan mlbb.app masih berjalan, lalu muat ulang halaman.";
+  }
+  if (planRequest !== mine) return;
+  planRequest = null;
+  flow = null;
+  render();
+  if (error) showError(error); else loadFlow();
+}
+
+function strategyInput() {
+  const pools = kind => Object.fromEntries(LANES.map(lane => [lane, poolOf(lane)[kind]]));
+  return { draft: state, me: myTeam(), out: pools("out"), added: pools("added"), priority_out: prefs.meta.out, priority_added: prefs.meta.added, region: prefs.region, fixed: prefs.fixed };
+}
+
+// A single goal, when the user asked for one; otherwise the page shows a game plan.
+const shownPlan = () => !offers ? null : offers.plans.find(p => planKey(p) === shown) ?? (goal ? offers.plans[0] : null);
+
+function gamePlan() {
+  const plan = offers?.game.plans[path[0]], branch = plan?.branches[path[1]], answer = branch?.answers[path[2]];
+  if (!answer) return null;
+  const heroes = xs => xs.map(x => x.hero);
+  const foe = heroes(branch.foe), mine = heroes(answer.heroes), me = myTeam();
+  // The same turn order as ORDER: three bans each, then blue 1, red 2, and blue 2 picks.
+  const bans = me ? [plan.foe_bans, plan.bans] : [plan.bans, plan.foe_bans];
+  const turns = [...bans[0].flatMap((hero, i) => [hero, bans[1][i]]), ...(me ? [] : [plan.first]), ...foe, ...mine];
+  return { plan, branch, answer, turns, use: { kind: "meta", how: "take", heroes: me ? mine : [plan.first, ...mine], foe: me ? foe[0] : undefined } };
+}
+
+async function loadFlow() {
+  flowRequest?.abort();
+  const plan = shownPlan(), game = plan ? null : gamePlan();
+  if (!plan && !game) return;
+  // A turn changed by the user makes the rest of the game plan open again.
+  const until = Math.min(...Object.keys(locked).map(Number), 21);
+  const script = Object.fromEntries((game?.turns ?? []).map((hero, i) => [i + 1, hero]).filter(([n, hero]) => hero && n < until));
+  const mine = flowRequest = new AbortController();
+  try {
+    const response = await fetch("/api/strategy/flow", { method: "POST", signal: mine.signal, headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ ...strategyInput(), plan: plan && { how: plan.how, heroes: plan.heroes, leave: plan.leave }, locked: { ...script, ...locked } }) });
+    if (!response.ok) throw new Error();
+    const result = await response.json();
+    if (flowRequest !== mine) return;
+    flow = result;
+    showError("");
+    render();
+  } catch {
+    if (!mine.signal.aborted) showError("Alur draft gagal dihitung. Pastikan mlbb.app masih berjalan, lalu muat ulang halaman.");
+  }
+}
+
+// Later turns were chosen for a different draft, so they are worked out again.
+function lockTurn(turn, hero) {
+  locked = Object.fromEntries(Object.entries(locked).filter(([n]) => n < turn));
+  if (hero) locked[turn] = hero;
+  editing = null;
+  $("search").value = "";
+  render();
+  loadFlow();
+}
+
+function useStrategy(plan) {
+  const kept = locked;
+  commit(() => { state.strategy = inUse(plan) ? null : { me: myTeam(), kind: plan.kind, heroes: plan.heroes, foe: plan.foe, key: planKey(plan), name: planName(plan) }; });
+  locked = kept; // the draft itself did not change
+}
+
+function explain(p) {
+  const [a, b] = p.heroes, lane = LANE_NAMES[p.lane[0]], extra = p.leave.find(x => !p.heroes.includes(x));
+  const lines = {
+    get: [`Jangan ban ${a}, lalu ambil di pick pertamamu untuk ${lane}.`],
+    trade: [`Jangan ban keduanya. Lawan biasanya hanya sempat mengambil satu, lalu kamu mengambil yang lain.`],
+    flex: [`${a} bisa dipakai di ${list((p.lanes ?? []).map(l => LANE_NAMES[l]))}. Ambil lebih awal dan putuskan role-nya paling akhir, supaya lawan sulit meng-counter.`],
+    deny: [p.how === "ban" ? `Pakai ban pertamamu untuk ${a}, yang biasanya diincar lawan untuk ${lane}.` : `Jangan ban ${a}, lalu ambil di pick pertamamu untuk ${lane}.`],
+  }[p.kind];
+  if (extra) lines.push(`Biarkan juga ${extra} terbuka, supaya lawan punya incaran lain.`);
+  const goalText = p.kind === "deny" ? `Lawan tidak mendapat ${a}` : p.kind === "trade" ? "Kamu mendapat minimal satu" : `Kamu mendapat ${a}`;
+  return [lines.join(" "), `${goalText} di ${chance(p.chance)} simulasi. Jika kedua tim draft seperti biasa: ${percent(p.usual)}.`];
+}
+
+function planDetail(p) {
+  const later = p.open?.map((open, i) => [i + 1, open]).filter(([, open], i) => !i || open < p.open[i - 1] - 0.005);
+  const backup = Object.entries(p.backup).filter(([, names]) => names.length).map(([hero, names]) => p.how === "ban"
+    ? `Tanpa ${hero}, lawan kemungkinan beralih ke ${names.join(" atau ")}.` : `Jika ${hero} di-ban atau diambil lawan, pakai ${names.join(" atau ")}.`);
+  const [how, result] = explain(p);
+  return h("section", { className: "detail", "aria-label": "Rencana" }, backToGame(), h("h2", {}, planTitle(p)), h("p", {}, how), h("p", {}, result),
+    p.how === "take" && p.p !== undefined && p.p < 0.05 && h("p", {}, h("b", {}, `Player ${LANE_NAMES[p.lane[0]]}-mu jarang memakai hero ini.`)),
+    p.points < 0 && h("p", {}, h("b", {}, "Menurut data, rencana ini menurunkan peluang menangmu.")),
+    later?.length > 1 && h("p", {}, `Peluang ${p.heroes[0]} masih terbuka: ${later.map(([n, open]) => `pick ${n} ${chance(open)}`).join(", ")}.`),
+    backup.map(text => h("p", {}, text)),
+    useButton(p), flow ? [likelyMoves(), flowList(p.heroes)] : h("p", { className: "note" }, "Menghitung alur draft…"));
+}
+
+function useButton(p) {
+  const used = inUse(p);
+  return [h("button", { type: "button", id: "use-plan", className: "use", "aria-pressed": String(used), onclick: () => useStrategy(p) }, used ? "Batal pakai strategi ini" : "Pakai strategi ini"),
+    h("p", { className: "note" }, used ? "Strategi ini tampil di papan draft, dan ikut tersimpan saat kamu menyimpan prediksi." : "Strategi yang dipakai tampil di papan draft dan ikut tersimpan di catatan prediksi.")];
+}
+
+function likelyMoves() {
+  const foe = 1 - myTeam();
+  const moves = (title, rows) => h("div", {}, h("h4", {}, title), h("ol", { className: "tips" }, rows.map(x => {
+    const bar = h("i");
+    bar.style.width = `${Math.min(x.p, 1) * 100}%`;
+    return h("li", {}, h("div", { className: "tip" }, bar, h("b", {}, percent(x.p)), h("span", {}, x.hero)));
+  })));
+  return h("section", { className: `likely ${SIDES[foe]}` }, h("h3", {}, "Langkah awal ", teamName(foe), " yang paling mungkin"),
+    moves("Di-ban di ban 1-3", flow.first.bans), moves(foe ? "Diambil di dua pick pertama" : "Diambil sebagai pick pertama", flow.first.picks));
+}
+
+function flowList(heroes) {
+  const me = myTeam(), phases = { 1: "Ban 1-3", 7: "Pick 1-3", 13: "Ban 4-5", 17: "Pick 4-5" };
+  const facts = x => x.p !== undefined ? percent(x.p) : "";
+  const row = x => {
+    const main = x.side === me && heroes.includes(x.hero) && x.kind === "pick" || x.main;
+    const label = [x.lane && LANE_NAMES[x.lane], locked[x.turn] ? "pilihanmu" : main ? "inti rencana" : facts(x)].filter(Boolean).join(", ");
+    const others = x.options.filter(o => o.hero !== x.hero).slice(0, 3);
+    return h("li", { className: `turn-row ${SIDES[x.side]}` },
+      h("button", { type: "button", id: `turn-${x.turn}`, className: `move${x.kind === "pick" ? "" : " ban"}${main ? " main" : ""}`, "aria-pressed": String(editing === x.turn),
+        "aria-label": `Giliran ${x.turn}, ${x.side === me ? "timku" : "lawan"} ${x.kind === "pick" ? "pick" : "ban"} ${x.hero}, ${label}. Ubah`,
+        onclick: () => { editing = editing === x.turn ? null : x.turn; $("search").value = ""; render(); focusSearch(); } }, h("b", {}, x.hero), h("small", {}, label)),
+      h("b", { "aria-hidden": "true" }, x.turn),
+      h("div", { className: "others", role: "group", "aria-label": `Pilihan lain giliran ${x.turn}` }, others.map((o, n) =>
+        h("button", { type: "button", id: `turn-${x.turn}-${n}`, onclick: () => lockTurn(x.turn, o.hero) }, `${o.hero} ${facts(o)}`))));
+  };
+  return h("section", { "aria-label": "Alur draft" }, h("h3", { style: "margin-top: 20px" }, "Alur draft kedua tim"),
+    h("p", { className: "note" }, "Giliran lawan berisi langkah yang paling mungkin, dengan peluangnya di giliran itu. Klik pilihan lain untuk mencoba \"bagaimana jika\", atau klik giliran untuk memilih hero lain; giliran sesudahnya menyesuaikan."),
+    h("p", { className: "note" }, "Di data uji, lima hero teratas mencakup 64% ban 1-3 yang asli, tetapi hanya 26% ban 4-5. Giliran pick adalah perkiraan: Liquipedia tidak mencatat urutan pick."),
+    h("div", { className: "columns" }, [0, 1].map(t => h("div", {}, teamName(t), h("small", {}, t === me ? "Timku" : "Lawan")))),
+    h("ol", { className: "flow" }, flow.steps.flatMap(x => [x.turn in phases && h("li", { className: "phase" }, phases[x.turn]), row(x)])), outcome(heroes));
+}
+
+// What this one draft leads to.
+function outcome(heroes) {
+  const me = myTeam(), foe = 1 - me;
+  const lines = heroes.map(hero => {
+    const x = flow.steps.find(step => step.hero === hero);
+    if (!x) return [`${hero} tidak dipakai siapa pun.`];
+    return [x.side === me ? "Kamu " : "", x.side === foe && teamName(foe), ` ${x.kind === "pick" ? "mendapat" : "mem-ban"} ${hero} di giliran ${x.turn}.`];
+  });
+  const mine = value => `${sides(value)[me].text}`;
+  return h("div", { className: "outcome", "aria-live": "polite" }, h("p", {}, "Di alur ini: ", lines.flatMap((line, i) => [i ? " " : "", ...line])),
+    h("p", {}, `Peluang menangmu ${mine(flow.win)}. Dari draft saja, tanpa kekuatan tim: ${mine(flow.draft)}.`),
+    h("p", { className: "note" }, "Cenderung terlalu tinggi: di alur ini timmu mengikuti semua rekomendasi, sedangkan lawan bermain seperti kebiasaannya. Pakai untuk membandingkan langkah, bukan sebagai ramalan."),
+    Object.keys(locked).length > 0 && h("div", { className: "choices" }, h("button", { type: "button", id: "reset-flow", onclick: () => lockTurn(0) }, "Kembalikan alur awal")));
+}
+
+function poolSection(t) {
+  const team = state.teams[t], roster = teamOf.get(team.team).roster;
+  const change = (lane, edit) => {
+    const now = poolOf(lane), next = edit({ out: [...now.out], added: [...now.added] });
+    savePrefs({ players: { ...prefs.players, [poolKey(lane)]: next } });
+  };
+  const row = (lane, i) => {
+    const { out, added } = poolOf(lane), base = offers.pool[lane];
+    const name = roster.find(p => p.id === team.players[i])?.name ?? "Player lain";
+    const extra = added.filter(hero => !base.includes(hero));
+    const toggle = hero => change(lane, x => extra.includes(hero) ? { ...x, added: x.added.filter(y => y !== hero) }
+      : { ...x, out: x.out.includes(hero) ? x.out.filter(y => y !== hero) : [...x.out, hero] });
+    const add = hero => laneOrder.has(hero) && change(lane, x => ({ out: x.out.filter(y => y !== hero), added: base.includes(hero) ? x.added : [...new Set([...x.added, hero])] }));
+    return h("div", { className: "pool-lane" }, h("div", {}, LANE_NAMES[lane], h("small", {}, name)),
+      h("div", { className: "chips", role: "group", "aria-label": `Hero pool ${LANE_NAMES[lane]}` }, [...base, ...extra, ...out.filter(hero => !base.includes(hero))].map((hero, n) =>
+        h("button", { type: "button", id: `pool-${lane}-${n}`, "aria-pressed": String(!out.includes(hero)),
+          title: extra.includes(hero) ? "Hapus dari hero pool" : out.includes(hero) ? "Pakai lagi" : "Coret dari hero pool", onclick: () => toggle(hero) }, hero)),
+        h("input", { id: `pool-${lane}-add`, list: "all-heroes", placeholder: "Tambah hero", autocomplete: "off", "aria-label": `Tambah hero ${LANE_NAMES[lane]}`,
+          onchange: event => add([...laneOrder.keys()].find(x => x.toLowerCase() === event.target.value.trim().toLowerCase())) })));
+  };
+  return h("section", { className: `my-pool ${SIDES[t]}` }, h("h2", {}, "Hero pool ", teamName(t)),
+    h("p", {}, "Diambil dari history. Klik untuk mencoret hero yang tidak siap dipakai; perubahan hanya tersimpan di browser ini."), LANES.map(row));
+}
+
+const REGIONS = { semua: "PH, Indonesia, dan dunia", id: "Indonesia", ph: "Filipina" };
+// What the user can decide about a hero, with the number of heroes that fit; the server checks the same limits.
+const DECISIONS = () => [["ban", "Kamu ban", 3], ["foe ban", "Lawan ban", 3], ["open", "Tidak di-ban", 20],
+  ["take", myTeam() ? "Kamu ambil awal" : "Kamu first pick", myTeam() ? 2 : 1], ["foe", myTeam() ? "Lawan first pick" : "Lawan ambil awal", myTeam() ? 1 : 2]];
+
+function prioritySection() {
+  const { heroes, plans } = offers.game, plan = plans[path[0]];
+  const count = kind => Object.values(prefs.fixed).filter(x => x === kind).length;
+  const change = (hero, keep) => {
+    const fixed = Object.fromEntries(Object.entries(prefs.fixed).filter(([name]) => name !== hero));
+    savePrefs({ fixed, meta: keep
+      ? { out: prefs.meta.out.filter(x => x !== hero), added: heroes.some(x => x.hero === hero) ? prefs.meta.added : [...prefs.meta.added, hero].slice(-12) }
+      : { out: prefs.meta.added.includes(hero) ? prefs.meta.out : [...prefs.meta.out, hero], added: prefs.meta.added.filter(x => x !== hero) } });
+  };
+  const decide = (hero, value) => {
+    const { [hero]: _, ...fixed } = prefs.fixed;
+    savePrefs({ fixed: value ? { ...fixed, [hero]: value } : fixed });
+  };
+  const guess = hero => plan?.first === hero ? "kamu first pick" : plan?.bait === hero ? "umpan" : plan?.bans.includes(hero) ? "kamu ban" : plan?.foe_bans.includes(hero) ? "lawan ban" : "terbuka";
+  const item = x => {
+    const now = prefs.fixed[x.hero] ?? "";
+    const select = h("select", { id: `fix-${x.hero}`, className: now ? "set" : "", "aria-label": `Nasib ${x.hero}`, onchange: event => decide(x.hero, event.target.value) },
+      h("option", { value: "" }, `Auto: ${guess(x.hero)}`),
+      DECISIONS().map(([value, text, limit]) => h("option", { value, disabled: value !== now && count(value) >= limit }, text)));
+    select.value = now;
+    return h("li", {}, h("div", {}, h("b", {}, x.hero), h("small", {}, `${x.lanes.map(l => LANE_NAMES[l]).join("/")}. Pick ${percent(x.pick)}, ban ${percent(x.ban)}`)), select,
+      h("button", { type: "button", id: `drop-${x.hero}`, className: "drop", "aria-label": `Hapus ${x.hero} dari hero prioritas`, title: "Hapus dari daftar", onclick: () => change(x.hero, false) }, "×"));
+  };
+  const changed = prefs.meta.out.length + prefs.meta.added.length + Object.keys(prefs.fixed).length > 0;
+  return [h("h2", {}, "Hero prioritas"), h("p", { className: "note" }, "Tentukan nasib tiap hero, atau biarkan otomatis. Semua rencana menyesuaikan."),
+    h("ol", { className: "priority" }, heroes.map(item)),
+    h("div", { className: "chips", style: "margin-top: 10px" },
+      h("input", { id: "add-priority", list: "all-heroes", placeholder: "Tambah hero", autocomplete: "off", "aria-label": "Tambah hero prioritas", onchange: event => {
+        const hero = [...laneOrder.keys()].find(x => x.toLowerCase() === event.target.value.trim().toLowerCase());
+        if (hero) change(hero, true);
+      } }),
+      changed && h("button", { type: "button", id: "reset-priority", onclick: () => savePrefs({ meta: { out: [], added: [] }, fixed: {} }) }, "Kembalikan otomatis"))];
+}
+
+function showPath(...next) {
+  path = next;
+  shown = "";
+  goal = flow = null;
+  lockTurn(0);
+}
+
+const letter = i => "ABC"[i];
+const planLabel = plan => plan.first ? `First pick ${plan.first}` : `Lepas ${plan.bait}`;
+
+function gameDetail() {
+  const { plans, games } = offers.game, now = gamePlan(), foe = 1 - myTeam();
+  if (!now) return h("section", { className: "detail" }, h("h2", {}, "Tidak ada game plan"),
+    h("p", {}, "Tidak ada pasangan hero yang cocok dengan pilihanmu. Ubah satu hero prioritas, atau kembalikan ke otomatis."));
+  const line = (name, ...text) => h("span", {}, h("i", {}, name), h("span", { style: "display: block; padding: 0" }, ...text));
+  const card = (plan, i) => h("li", {}, h("button", { type: "button", id: `plan-${i}`, className: "plan", "aria-pressed": String(i === path[0]), onclick: () => showPath(i, 0, 0) },
+    h("b", {}, `Plan ${letter(i)}: ${planLabel(plan)}`),
+    line("Ban", plan.bans.join(", ")), line("Tujuan", plan.goal.join(" + ")),
+    plan.backup.map(x => line("Jika", `${x.hero} hilang, ambil ${x.heroes.join(" + ")}`)),
+    plan.first && plan.risk >= 0.05 && plans.length > 1 && line("Jika", `${plan.first} di-ban lawan (${percent(plan.risk)}), pindah ke Plan ${letter(i ? 0 : 1)}`),
+    plan.surprise && line("Kejutan", `${plan.surprise.hero} (${LANE_NAMES[plan.surprise.lane]}) untuk pick 4-5, ${whyText(plan.surprise)}`)));
+  const { plan, branch } = now;
+  const node = (b, i) => h("li", {},
+    h("div", { className: "trunk" }, h("b", {}, b.foe.map(x => x.hero).join(" + ")), h("small", {}, `${percent(b.p)} kemungkinan`)),
+    h("div", { className: "leaves" }, h("div", { role: "group", "aria-label": `Jawabanmu untuk ${b.foe.map(x => x.hero).join(" dan ")}` }, b.answers.map((x, n) =>
+      h("button", { type: "button", id: `answer-${i}-${n}`, className: "answer", "aria-pressed": String(b === branch && n === path[2]), onclick: () => showPath(path[0], i, n) },
+        x.heroes.map(y => y.hero).join(" + ")))), b === branch && reasons(now.answer)));
+  return h("section", { className: "detail", "aria-label": "Game plan", style: `--foe: var(--${SIDES[foe]})` }, h("h2", {}, "Game plan"),
+    h("p", { className: "note" }, `Saran meniru cara tim ${REGIONS[offers.game.region]} draft, dari ${games.toLocaleString("id-ID")} game dengan game terbaru paling berpengaruh. Langkah `, teamName(foe), " ditebak dari kebiasaan player dan timnya."),
+    h("ol", { className: "plans" }, plans.map(card)),
+    h("section", { "aria-label": "Pohon skenario" }, h("h3", {}, plan.first ? `Setelah kamu first pick ${plan.first}, ` : "Pick pertama ", teamName(foe), plan.first ? " membalas" : ""),
+      h("p", { className: "note" }, "Perkiraan ban ", teamName(foe), `: ${plan.foe_bans.join(", ")}. Klik jawabanmu untuk melihat alasan dan kelanjutan draft-nya.`),
+      h("ol", { className: "tree" }, plan.branches.map(node))),
+    useButton(now.use), flow ? flowList(now.use.heroes) : h("p", { className: "note" }, "Menghitung alur draft…"),
+    h("p", { className: "note", style: "margin-top: 12px" }, h("b", {}, "Bukti lemah."), " Belum terbukti bahwa mengikuti game plan ini menaikkan kemenangan. Jumlah game di alasan sering kecil, jadi pakai sebagai bahan diskusi, bukan kepastian."));
+}
+
+const whyText = x => list(x.why.map(why => ({ meta: "jarang muncul di meta", kebiasaan: "tidak dipakai timmu di 20 game terakhir" })[why]));
+
+function reasons({ heroes, together, rare, team, frontline, magic, phase }) {
+  const rival = heroes[0].rival, foe = () => teamName(1 - myTeam()), names = heroes.map(x => x.hero);
+  const of = ([k, n]) => n ? `${k} dari ${n} game` : "belum ada game";
+  const wanted = heroes.filter(x => x.target >= 0.1), rarely = heroes.filter(x => !x.known);
+  const drop = x => {
+    const key = poolKey(x.lane), now = poolOf(x.lane);
+    savePrefs({ players: { ...prefs.players, [key]: { out: [...now.out, x.hero], added: now.added.filter(y => y !== x.hero) } } });
+  };
+  const physical = team.filter(x => !magic.includes(x));
+  const row = (name, ...text) => [h("dt", {}, name), h("dd", {}, ...text)];
+  // The rest of the first pick phase in the draft below.
+  const later = side => list((flow?.steps ?? []).slice(6 + (myTeam() ? 3 : 5), 12).filter(x => x.side === side).map(x => x.hero));
+  return h("dl", { className: "why" },
+    row("Contoh tim pro", `Saat lawan punya ${rival} dan hero ini terbuka: ${heroes.map(x => `${x.hero} diambil di ${of(x.reply)}`).join(", ")}.`),
+    row("Counter", `Melawan ${rival}: ${heroes.map(x => `${x.hero} menang ${of(x.versus)}`).join(", ")}.`),
+    row("Sinergi", `${names.join(" + ")} menang ${of(together)} bersama.${rare ? " Jarang dipasangkan, jadi bisa mengejutkan." : ""}`),
+    row("Komposisi", `${frontline.length ? `Frontline dari ${list(frontline)}.` : "Belum ada frontline."} ${!magic.length ? "Semua damage physical." : !physical.length ? "Semua damage magic."
+      : `Damage magic dari ${list(magic)}, physical dari ${list(physical)}.`}${phase ? ` Lebih kuat di ${phase} game.` : ""}`),
+    row("Merebut", ...(wanted.length ? [`${list(wanted.map(x => `${x.hero} (${percent(x.target)})`))} juga incaran `, foe(), " di pick berikutnya."] : ["Bukan incaran utama ", foe(), " di pick berikutnya."])),
+    flow && row("Lanjutan", foe(), ` kemungkinan mengambil ${later(1 - myTeam())}`, myTeam() ? `, lalu kamu ${later(1)}.` : "."),
+    rarely.length > 0 && row("Player", rarely.flatMap(x => [`Player ${LANE_NAMES[x.lane]}-mu jarang memakai ${x.hero}. `,
+      h("button", { type: "button", id: `cross-${x.hero}`, onclick: () => drop(x) }, `Coret ${x.hero}`), " "])));
+}
+
+const backToGame = () => h("div", { className: "choices", style: "margin: 0 0 10px" }, h("button", { type: "button", id: "all-offers",
+  onclick: () => { const asked = goal; showPath(0, 0, 0); if (asked) loadStrategies(); } }, "Kembali ke game plan"));
+
+function showPlan(p) {
+  shown = planKey(p);
+  flow = null;
+  lockTurn(0);
+  // On narrow screens the plan is below the list.
+  if (matchMedia("(max-width: 1080px)").matches) document.querySelector(".detail").scrollIntoView({ block: "start" });
+}
+
+function strategyRows() {
+  if (!ready()) return [h("p", { className: "hint" }, "Pilih dua tim untuk melihat strategi draft sebelum match.")];
+  const me = myTeam();
+  const team = t => h("button", { type: "button", id: `mine-${t}`, "aria-pressed": String(me === t),
+    onclick: () => { goal = null; shown = ""; savePrefs({ team: state.teams[t].team, fixed: {} }); } }, teamName(t));
+  const rows = [h("div", { className: `mode ${SIDES[me]}` }, h("span", {}, "Timku"),
+    h("div", { className: "choices", role: "group", "aria-label": "Timku" }, team(0), team(1)),
+    h("span", {}, me ? "Side merah, pick kedua." : "Side biru, pick pertama."), h("span", {}, "Contoh dari"),
+    h("div", { className: "choices", role: "group", "aria-label": "Contoh dari" }, Object.entries(REGIONS).map(([key, name]) =>
+      h("button", { type: "button", id: `region-${key}`, "aria-pressed": String(prefs.region === key), onclick: () => savePrefs({ region: key }) }, name))))];
+  // Results for the other side make no sense here: a game plan depends on who picks first.
+  if (offers?.me !== me) return [...rows, h("p", { className: "hint" }, "Menghitung strategi…")];
+  const plan = shownPlan();
+  const offer = p => h("li", {}, h("button", { type: "button", id: `offer-${planKey(p)}`, className: "offer", "aria-pressed": String(p === plan),
+    onclick: () => showPlan(p) }, h("b", {}, planTitle(p)), h("span", {}, `${signed(p.points)} poin`),
+    h("small", {}, `Berhasil ${chance(p.chance)}, ${p.evidence === "data" ? "didukung data" : p.evidence}${inUse(p) ? ", dipakai" : ""}`)));
+  const none = goal?.kind === "get" ? `${goal.hero} dicoret dari semua hero pool timmu.` : "Tidak ada rencana untuk tujuan ini.";
+  const single = h("details", { open: more || !!plan || !!goal, ontoggle: event => { more = event.target.open; } }, h("summary", {}, goal ? "Tujuanmu" : "Kejar atau cegah satu hero"),
+    h("p", { className: "note" }, "Poin adalah perkiraan tambahan peluang menang. Peluang berhasil berasal dari 400 simulasi draft; untuk hero yang sering di-ban, bisa sekitar 5 poin terlalu tinggi."),
+    h("ol", {}, offers.plans.map(offer)));
+  rows.push(h("div", { className: `strategies ${SIDES[me]}` },
+    h("section", { className: "offers", "aria-label": "Hero prioritas" }, prioritySection(), single),
+    plan ? planDetail(plan) : goal ? h("section", { className: "detail" }, backToGame(), h("p", {}, none)) : gameDetail()), poolSection(me));
+  return rows;
+}
+
+// ---------- saved predictions ----------
+
+const STAGE_NAMES = { empty: "Sebelum match", full: "Setelah 10 pick" };
+const STATUS_NAMES = { scored: "Dinilai", waiting: "Menunggu hasil", doubtful: "Meragukan", missing: "Tidak ditemukan",
+  seen: "Tidak dinilai", replaced: "Diganti" };
+
+async function savePrediction() {
+  const draft = JSON.stringify(state);
+  try {
+    const response = await fetch("/api/records", { method: "POST", headers: { "Content-Type": "application/json" }, body: draft });
+    if (!response.ok) throw new Error();
+    saved = draft;
+    showError("");
+    renderPool();
+    $("open-records").focus();
+  } catch { showError("Prediksi belum tersimpan. Pastikan mlbb.app masih berjalan, lalu coba lagi."); }
+}
+
+async function openRecords() {
+  $("records").replaceChildren();
+  $("records").showModal();
+  let data = null;
+  try {
+    const response = await fetch("/api/records");
+    if (response.ok) data = await response.json();
+  } catch { /* handled below */ }
+  const table = (titles, rows, className = "") => h("table", { className },
+    h("thead", {}, h("tr", {}, titles.map(x => h("th", { scope: "col" }, x)))), h("tbody", {}, rows));
+
+  const stage = key => {
+    const s = data.stages[key], [hit, all] = s.picks, [caught, teams] = s.bans, [right, games] = s.favorite;
+    const line = text => h("p", { className: "result" }, text);
+    return [h("h3", {}, `${STAGE_NAMES[key]}: ${games} game dinilai`), games > 0 && [
+      s.same_day > 0 && line(`${s.same_day} di antaranya disimpan di hari match, jadi belum tentu mendahului match.`),
+      all > 0 && line(`Hero asli ada di 5 saran teratas: ${percent(hit / all)} (${hit} dari ${all} pick).`),
+      teams > 0 && line(`Ban asli yang tertangkap: rata-rata ${(caught / teams).toLocaleString("id-ID", { maximumFractionDigits: 1 })} dari 5.`),
+      line(`Tim yang diunggulkan menang: ${right} dari ${games} game.`),
+      table(["Peluang tim unggulan", "Perkiraan", "Menang"], s.calibration.map(c => h("tr", {},
+        h("td", {}, `${Math.round(c.from * 100)}-${Math.round(c.to * 100)}%`), h("td", {}, percent(c.expected)), h("td", {}, `${c.happened} dari ${c.games}`)))),
+      games < 30 && line("Angkanya baru berarti setelah puluhan game.")]].flat();
+  };
+  const row = r => {
+    const best = r.win >= 0.5 ? 0 : 1;
+    const result = r.won === null ? "" : `, ${r.teams[r.won ? 0 : 1].toUpperCase()} menang`;
+    return h("tr", {},
+      h("td", {}, h("span", { className: "team-name" }, `${r.teams[0]} vs ${r.teams[1]}`),
+        h("small", {}, `Game ${r.game}, disimpan ${new Date(r.saved).toLocaleString("id-ID", { dateStyle: "medium", timeStyle: "short" })}`),
+        r.strategy && h("small", {}, "Strategi ", h("span", { className: "team-name" }, r.teams[r.strategy.me]), `: ${planName(r.strategy)}${r.done === null ? "" : r.done ? " (tercapai)" : " (tidak tercapai)"}`)),
+      h("td", {}, STAGE_NAMES[r.stage], h("small", {}, h("span", { className: "team-name" }, r.teams[best]), ` ${percent(best ? 1 - r.win : r.win)}`)),
+      h("td", {}, STATUS_NAMES[r.status], h("small", {}, `${r.note}${r.note ? result : result.slice(2)}`)));
+  };
+  const counts = !data ? "" : Object.keys(STATUS_NAMES).filter(key => data.counts[key]).map(key => `${data.counts[key]} ${STATUS_NAMES[key].toLowerCase()}`).join(", ");
+  $("records").replaceChildren(h("div", {},
+    h("header", {}, h("div", {}, h("h2", { id: "records-title" }, "Catatan prediksi"), h("p", { "aria-live": "polite" }, counts)),
+      h("button", { type: "button", className: "close", onclick: () => $("records").close() }, "Tutup")),
+    !data ? h("p", { className: "empty" }, "Catatan gagal dimuat. Pastikan mlbb.app masih berjalan, lalu buka lagi.")
+      : !data.records.length ? h("p", { className: "empty" }, "Belum ada catatan. Simpan prediksi saat draft masih kosong dan setelah 10 pick; hasilnya dicocokkan setelah data diperbarui.")
+      : [stage("empty"), stage("full"), h("h3", {}, "Semua catatan"), table(["Match", "Prediksi", "Status"], data.records.map(row), "list")].flat()));
+}
+
 function renderBoard() {
   const wins = [0, 1].map(t => state.previous.filter(g => g.winner === t).length);
+  const decided = Math.max(...wins) > state.best_of / 2;
+  const format = h("select", { id: "format", className: "format", "aria-label": "Format seri",
+    onchange: event => commit(() => { state.best_of = Number(event.target.value); }) },
+    [1, 3, 5, 7].map(n => h("option", { value: n }, `Bo${n}`)));
+  format.value = state.best_of;
   const rows = [h("div", { className: "spine" }, h("div", { className: "score" },
-    h("small", {}, `Game ${state.previous.length + 1}`), `${wins[0]} : ${wins[1]}`)), headCell(0), headCell(1)];
-  if (ready()) {
-    rows.push(h("div", { className: "spine" }, "Ban"), bansCell(0), bansCell(1));
+    h("small", {}, decided ? "Seri selesai" : `Game ${state.previous.length + 1}`), `${wins[0]} : ${wins[1]}`), format), headCell(0), headCell(1)];
+  const plan = state.strategy;
+  if (page === "strategy") rows.push(...strategyRows());
+  else if (ready()) {
+    if (plan && !full()) rows.push(h("p", { className: "reminder" }, "Strategi ", teamName(plan.me), `: ${plan.name}. `, h("a", { href: "#strategi" }, "Lihat rencana")));
+    if (usedHeroes().size < 20) rows.push(modeRow());
+    rows.push(h("div", { className: "spine" }, "Ban", advice && h("small", {}, "bukti lemah")), bansCell(0), bansCell(1));
     for (const lane of LANES) rows.push(h("div", { className: "spine" }, LANE_NAMES[lane]), laneCell(0, lane), laneCell(1, lane));
     if (full() && analysis?.complete) rows.push(...analysisRows(analysis));
   } else rows.push(h("p", { className: "hint" }, "Pilih dua tim untuk melihat hero yang paling mungkin mereka ban dan pick."));
   $("board").replaceChildren(...rows);
-  $("board").classList.toggle("stale", stale);
+  $("board").classList.toggle("stale", stale || page === "strategy" && !!planRequest);
   $("board").classList.toggle("done", ready() && full());
   justPicked = null;
 }
 
+function renderMenu() {
+  $("menu").replaceChildren(...[["board", "#papan", "Papan draft"], ["strategy", "#strategi", "Strategi"]].map(([name, href, text]) =>
+    h("a", { href, id: `menu-${name}`, ...(page === name && { "aria-current": "page" }) }, text)));
+}
+
+// The searchable hero list, shared by the draft board and the strategy page.
+function heroList(used, enabled, pick) {
+  const query = $("search").value.trim().toLowerCase();
+  const plain = name => name.toLowerCase().replace(/[^a-z0-9]/g, "");
+  const wanted = plain(query);
+  const starts = hero => plain(hero.name).startsWith(wanted) ? 0 : 1;
+  const matches = options.heroes.filter(hero => plain(hero.name).includes(wanted));
+  if (wanted) matches.sort((a, b) => starts(a) - starts(b));
+  const first = wanted && matches.find(hero => !used.has(hero.name));
+  $("heroes").replaceChildren(...matches.map(hero => h("li", {}, h("button", { type: "button", title: hero.name,
+    className: `hero${hero === first ? " first" : ""}${used.has(hero.name) ? " used" : ""}`, disabled: !enabled || used.has(hero.name),
+    onclick: () => pick(hero.name) }, hero.name))),
+    ...(matches.length ? [] : [h("li", { className: "none" }, `Tidak ada hero bernama "${query}".`)]));
+  $("search").onkeydown = event => {
+    if (event.key === "Enter" && first && enabled) { event.preventDefault(); pick(first.name); }
+  };
+}
+
+function renderGoal() {
+  if (editing && flow) {
+    const step = flow.steps[editing - 1];
+    $("now").replaceChildren(h("h2", {}, `Giliran ${editing}: ${step.kind === "pick" ? "pick" : "ban"} `, teamName(step.side)),
+      h("p", {}, "Pilih hero untuk giliran ini. Giliran sesudahnya dihitung ulang."));
+    heroList(new Set(flow.steps.slice(0, editing - 1).map(x => x.hero)), true, hero => lockTurn(editing, hero));
+    const button = (text, onclick) => h("button", { type: "button", onclick }, text);
+    $("actions").replaceChildren(...[step.locked && button("Kembalikan perkiraan", () => lockTurn(editing)), button("Batal", () => { editing = null; render(); })].filter(Boolean));
+    return;
+  }
+  const choice = (kind, text) => h("button", { type: "button", id: `goal-${kind}`, "aria-pressed": String(goalKind === kind),
+    onclick: () => { goalKind = kind; if (goal) setGoal(goal.hero); else renderPool(); } }, text);
+  $("now").replaceChildren(h("h2", {}, ready() ? "Tujuan sendiri" : "Pilih dua tim dulu"),
+    h("p", {}, ready() ? "Pilih tujuan, lalu cari heronya." : ""),
+    h("div", { className: "choices", role: "group", "aria-label": "Tujuan" }, choice("get", "Dapatkan"), choice("deny", "Cegah lawan")));
+  heroList(new Set(), ready(), setGoal);
+  $("actions").replaceChildren(h("button", { type: "button", id: "swap", disabled: !ready(), onclick: swapSides }, "Tukar side"));
+}
+
 function renderPool() {
+  if (page === "strategy") return renderGoal();
   const now = ready() ? turn() : null;
   const current = chosen && (chosen.kind === "bans" ? state.teams[chosen.t].bans[chosen.key] : state.teams[chosen.t].picks[chosen.key]);
   const title = !ready() ? ["Pilih dua tim dulu"] : !now ? ["Draft selesai"]
@@ -627,24 +1304,12 @@ function renderPool() {
     : ready() ? "Siapa yang menang? Hasilnya dipakai untuk saran game berikutnya." : "";
   $("now").replaceChildren(h("h2", {}, ...title), h("p", {}, note));
 
-  const query = $("search").value.trim().toLowerCase();
-  const plain = name => name.toLowerCase().replace(/[^a-z0-9]/g, "");
-  const wanted = plain(query), used = usedHeroes();
-  const starts = hero => plain(hero.name).startsWith(wanted) ? 0 : 1;
-  const matches = options.heroes.filter(hero => plain(hero.name).includes(wanted));
-  if (wanted) matches.sort((a, b) => starts(a) - starts(b));
-  const first = wanted && matches.find(hero => !used.has(hero.name));
-  $("heroes").replaceChildren(...matches.map(hero => h("li", {}, h("button", { type: "button", title: hero.name,
-    className: `hero${hero === first ? " first" : ""}${used.has(hero.name) ? " used" : ""}`, disabled: !now || used.has(hero.name),
-    onclick: () => choose(hero.name) }, hero.name))),
-    ...(matches.length ? [] : [h("li", { className: "none" }, `Tidak ada hero bernama "${query}".`)]));
-  $("search").onkeydown = event => {
-    if (event.key === "Enter" && first) { event.preventDefault(); choose(first.name); }
-  };
+  heroList(usedHeroes(), !!now, choose);
 
   const button = (text, onclick, props = {}) => h("button", { type: "button", onclick, ...props }, ...[text].flat());
   const started = usedHeroes().size > 0;
   const actions = [];
+  const kept = saved === JSON.stringify(state);
   if (current) {
     actions.push(button(`Hapus ${current}`, () => remove(chosen), { className: "main" }));
     if (chosen.kind === "picks") for (const lane of LANES) if (lane !== chosen.key)
@@ -652,16 +1317,20 @@ function renderPool() {
   } else {
     if (ready() && full() && state.previous.length < 6) for (const t of [0, 1])
       actions.push(button([teamName(t), " menang"], () => finishGame(t), { className: "main" }));
-    actions.push(button("Urungkan", undoLast, { id: "undo", disabled: !undo.length }),
+    if (ready() && (!started || full()))
+      actions.push(button(kept ? "Prediksi tersimpan" : "Simpan prediksi", savePrediction, { id: "save", disabled: kept }));
+    actions.push(button("Catatan", openRecords, { id: "open-records" }), button("Urungkan", undoLast, { id: "undo", disabled: !undo.length }),
       button("Tukar side", swapSides, { id: "swap", disabled: !ready() }),
       button("Kosongkan draft", () => commit(clearDraft), { id: "clear", disabled: !started }),
-      button("Seri baru", () => commit(() => { state.previous = []; clearDraft(); }), { id: "series", disabled: !state.previous.length }));
+      button("Seri baru", () => commit(() => { state.previous = []; state.strategy = null; clearDraft(); }), { id: "series", disabled: !state.previous.length }));
   }
   $("actions").replaceChildren(...actions);
 }
 
 function render() {
   const focused = document.activeElement?.id;
+  renderMenu();
+  document.querySelector(".pool").classList.toggle("goal", page === "strategy");
   renderBoard();
   renderPool();
   if (focused && document.activeElement?.id !== focused) $(focused)?.focus({ preventScroll: true });
@@ -678,9 +1347,9 @@ function focusSearch() {
 }
 
 $("search").addEventListener("input", renderPool);
-$("top").addEventListener("click", event => { if (event.target === $("top")) $("top").close(); });
+for (const dialog of [$("top"), $("records")]) dialog.addEventListener("click", event => { if (event.target === dialog) dialog.close(); });
 document.addEventListener("keydown", event => {
-  if ($("top").open) return; // the dialog has its own keys
+  if (document.querySelector("dialog[open]")) return; // the dialog has its own keys
   const typing = event.target.matches("input, select");
   if ((event.metaKey || event.ctrlKey) && event.key.toLowerCase() === "z" && !event.shiftKey) {
     if (typing && event.target.id !== "search" || $("search").value) return;
@@ -688,7 +1357,7 @@ document.addEventListener("keydown", event => {
     undoLast();
   } else if (event.key === "Escape") {
     $("search").value = "";
-    chosen = null;
+    chosen = editing = null;
     render();
   } else if (!typing && /^[a-z]$/i.test(event.key) && !event.metaKey && !event.ctrlKey && !event.altKey) {
     $("search").focus();
@@ -700,8 +1369,13 @@ function restore() {
     const saved = JSON.parse(localStorage.getItem(STORE));
     const heroes = [...saved.teams.flatMap(t => [...Object.values(t.picks), ...t.bans]),
       ...saved.previous.flatMap(g => [...g.picks.flat(), ...g.bans.flat()])];
-    if (saved.teams.length === 2 && saved.teams.every(t => !t.team || teamOf.has(t.team)) && heroes.every(x => laneOrder.has(x))) state = saved;
+    if (saved.teams.length === 2 && saved.teams.every(t => !t.team || teamOf.has(t.team)) && heroes.every(x => laneOrder.has(x))) state = { ...emptyState(), ...saved };
   } catch { /* no saved draft yet, or its shape has changed */ }
+  try {
+    const kept = JSON.parse(localStorage.getItem(PLAN_STORE));
+    const heroes = [...Object.values(kept.players), kept.meta ?? { out: [], added: [] }].flatMap(x => [...x.out, ...x.added]).concat(Object.keys(kept.fixed ?? {}));
+    if (heroes.every(x => laneOrder.has(x))) prefs = { ...prefs, ...kept };
+  } catch { /* no changes saved yet */ }
 }
 
 async function start() {
@@ -712,15 +1386,26 @@ async function start() {
   }
   teamOf = new Map(options.teams.map(t => [t.team, t]));
   laneOrder = new Map(options.heroes.map(x => [x.name, x.lanes]));
+  $("all-heroes").replaceChildren(...options.heroes.map(x => h("option", { value: x.name })));
   $("teams").replaceChildren(...options.teams.map(t => h("option", { value: t.team }, `${t.games} game, terakhir ${shortDate(t.last)}`)));
   $("source").replaceChildren("Data sampai ", shortDate(options.until), " dari ",
     h("a", { href: "https://liquipedia.net/mobilelegends/Main_Page", target: "_blank", rel: "noreferrer" }, "Liquipedia"), " (",
     h("a", { href: "https://creativecommons.org/licenses/by-sa/3.0/", target: "_blank", rel: "noreferrer" }, "CC-BY-SA 3.0"),
-    "). Persentase hero menunjukkan kebiasaan, bukan pilihan terbaik.");
+    ").");
   restore();
-  render();
+  openPage();
   refresh();
 }
+
+function openPage() {
+  page = location.hash === "#strategi" ? "strategy" : "board";
+  chosen = null;
+  $("search").value = "";
+  render();
+  loadStrategies();
+}
+
+window.addEventListener("hashchange", () => options && openPage());
 start();
 </script>
 </body>

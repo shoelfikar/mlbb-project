@@ -33,6 +33,9 @@ __pycache__
 # Downloaded data, rebuilt with mlbb.fetch
 /data/
 
+# Saved predictions of this computer; these cannot be rebuilt
+/records/
+
 # Local working notes
 /PLAN.md
 /CLAUDE.md

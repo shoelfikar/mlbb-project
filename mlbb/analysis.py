@@ -19,6 +19,8 @@ HALF_LIFE = 180  # days
 HERO_SCALE = 0.1
 TIMING_SCALE = 0.05
 PAIR_STRENGTH = 20
+# Games in a series are not independent: the leading team wins the next game more often than its strength predicts.
+CARRY = 0.3  # log-odds per game of lead
 FORWARD_FROM = "2025-07"  # there is too little training data before this
 
 EARLY, LATE = 13, 18  # minutes
@@ -73,6 +75,9 @@ class Matches:
         self.minutes = minutes.fillna(minutes.median()).to_numpy()
         self.day = pd.to_datetime(games.date).to_numpy()
         self.month = games.date.str[:7].to_numpy()
+        # Series score before each game: wins of team 1 minus wins of team 2.
+        result = pd.Series(np.where(self.won, 1, -1))[games.game.argsort(kind="stable")]
+        self.lead = (result.groupby([games.date, games.page, games.match]).cumsum() - result).sort_index().to_numpy()
 
     def plain(self):
         return np.column_stack([self.gap, self.blue, HERO_SCALE * self.hero])
@@ -101,14 +106,20 @@ def age_of(days, now):
     return (now - days) / np.timedelta64(1, "D")
 
 
-def forward(matches, x, only=slice(None)):
-    """Chance that team 1 wins; each month is predicted by a model trained on the months before it."""
-    p = np.full(len(x), np.nan)
+def monthly_fits(matches, x):
+    """Yield (games of a month, coefficients trained on the months before it)."""
     for month in np.unique(matches.month):
         train, test = matches.month < month, matches.month == month
         if month >= FORWARD_FROM and train.any() and matches.won[train].any() and not matches.won[train].all():
             coef, _ = fit(x[train], matches.won[train], age_of(matches.day[train], matches.day[test].min()))
-            p[test] = sigmoid(x[test][:, only] @ coef[only])
+            yield test, coef
+
+
+def forward(matches, x, only=slice(None)):
+    """Chance that team 1 wins; each month is predicted by a model trained on the months before it."""
+    p = np.full(len(x), np.nan)
+    for test, coef in monthly_fits(matches, x):
+        p[test] = sigmoid(x[test][:, only] @ coef[only])
     return p
 
 
@@ -177,16 +188,24 @@ class Analyst:
         self.rubric, self.magic = rubric_scores(info, heroes)
         self.usual = np.sort(np.hstack([self.rubric[:, p].sum(-1) for p in matches.picks]), axis=1)
 
-    def analyze(self, blue, red):
-        """`blue` and `red`: (team, players in lane order, {lane: hero}). Percentages are always for the blue team."""
+    def strength(self, blue, red):
+        """Log-odds from team strength alone, without a side; used for games whose side is not known yet."""
+        return self.win[0] * (self.ratings.get(blue, 0.0) - self.ratings.get(red, 0.0))
+
+    def analyze(self, blue, red, lead=0):
+        """`blue` and `red`: (team, players in lane order, {lane: hero}). Percentages are always for the blue team.
+
+        `lead` is the series score: games won by blue minus games won by red. It only affects "win".
+        """
         picks = [[self.index[side[2][lane]] for lane in LANES if lane in side[2]] for side in (blue, red)]
         sign = np.zeros(len(self.heroes))
         sign[picks[0]], sign[picks[1]] = 1, -1
-        gap = self.ratings.get(blue[0], 0.0) - self.ratings.get(red[0], 0.0)
+        team = self.strength(blue[0], red[0]) + self.win[1]
         draft = float(sign @ self.hero_weight)
         out = {
-            "win": float(sigmoid(self.win[0] * gap + self.win[1] + draft)),
-            "team": float(sigmoid(self.win[0] * gap + self.win[1])),
+            "win": float(sigmoid(team + draft + CARRY * lead)),
+            "score": float(sigmoid(team + draft + CARRY * lead) - sigmoid(team + draft)),
+            "team": float(sigmoid(team)),
             "draft": float(sigmoid(draft)),
             "complete": len(picks[0]) == len(picks[1]) == 5,
         }
@@ -272,6 +291,8 @@ def evaluate(games, info, heroes, since):
     coin, plain = np.full(len(m.won), 0.5), m.plain()
     team, both = forward(m, plain[:, :2]), forward(m, plain)
     draft = forward(m, plain, slice(2, None))
+    with np.errstate(divide="ignore"):
+        scored = sigmoid(np.log(both / (1 - both)) + CARRY * m.lead)
     pairs, scores = past_pairs(m, m.won - both), rubric_scores(info, heroes)[0]
     add = lambda extra: forward(m, np.column_stack([plain, extra]))
     control, timed = forward(m, m.timed(False)), forward(m, m.timed())
@@ -279,6 +300,7 @@ def evaluate(games, info, heroes, since):
         "tim": (team, coin, test),
         "draft saja, tim dianggap setara": (draft, coin, test),
         "tim + draft": (both, team, test),
+        "+ skor seri": (scored, both, test),
         "+ kenyamanan hero": (add(past_experience(m)), both, test),
         "+ sinergi": (add(pairs[:, :1]), both, test),
         "+ counter": (add(pairs[:, 1:]), both, test),
@@ -288,7 +310,7 @@ def evaluate(games, info, heroes, since):
         "hero menurut durasi, late": (timed, control, test & (m.minutes >= LATE)),
     }
     table = pd.DataFrame({name: compare(m, *case) for name, case in cases.items()}).T
-    return table, m.won[test], both[test], draft[test]
+    return table, m.won[test], scored[test], draft[test]
 
 
 def reliability(won, p, edges=(0.5, 0.55, 0.6, 0.65, 0.7, 0.8, 1)):
