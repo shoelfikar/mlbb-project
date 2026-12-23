@@ -257,5 +257,3 @@ This license does not cover the Liquipedia data, which has its own license.
 ## Data source
 
 Tournament data comes from [Liquipedia Mobile Legends](https://liquipedia.net/mobilelegends/Main_Page) under the [CC-BY-SA 3.0](https://creativecommons.org/licenses/by-sa/3.0/) license. Follow [their API terms](https://liquipedia.net/api-terms-of-use) when running `fetch`; using the MediaWiki API for anything other than editing is not officially supported, and access may be limited.
-
-This project is not affiliated with Moonton or Liquipedia.
